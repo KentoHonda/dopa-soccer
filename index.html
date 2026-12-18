@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ドパサッカー｜算数で日本一のチームをつくれ</title>
+<meta name="description" content="算数の問題に正解するとドパルーレットが熱くなる！世田谷大会から全国大会まで勝ちぬこう。">
+<meta name="theme-color" content="#0a1430">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ドパサッカー">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- タイトル -->
+  <section id="s-title" class="screen">
+    <div class="logo">
+      <div class="logo-sub">算数でつくる最強チーム</div>
+      <h1><span>ドパ</span>サッカー</h1>
+      <div class="logo-ball">⚽</div>
+    </div>
+    <div class="road">
+      <div class="road-step">世田谷大会</div><div class="road-arrow">▶</div>
+      <div class="road-step">東京都大会</div><div class="road-arrow">▶</div>
+      <div class="road-step gold">全国大会</div>
+    </div>
+    <label class="field">チーム名
+      <input id="team-name" maxlength="10" placeholder="ドパFC">
+    </label>
+    <button id="btn-new" class="btn big red">はじめから</button>
+    <button id="btn-continue" class="btn big blue hidden">つづきから</button>
+    <div class="row2">
+      <button id="btn-rule" class="btn small">あそびかた</button>
+      <button id="btn-record" class="btn small">きろく</button>
+    </div>
+    <div id="title-best" class="title-best"></div>
+  </section>
+
+  <!-- 試合前 -->
+  <section id="s-hub" class="screen hidden">
+    <header class="hub-head">
+      <div id="hub-tour" class="tour-name"></div>
+      <div id="hub-round" class="round-name"></div>
+      <div id="hub-progress" class="progress"></div>
+    </header>
+    <div class="versus">
+      <div class="vs-team me"><div class="vs-label">じぶん</div><div id="vs-me-name" class="vs-name"></div><div id="vs-me-power" class="vs-power"></div></div>
+      <div class="vs-mark">VS</div>
+      <div class="vs-team op"><div class="vs-label">あいて</div><div id="vs-op-name" class="vs-name"></div><div id="vs-op-power" class="vs-power"></div></div>
+    </div>
+    <div id="hub-pitch" class="pitch"></div>
+    <div class="hub-btns">
+      <button id="btn-quiz" class="btn big red">算数チャレンジ 3問 ▶</button>
+      <button id="btn-to-roulette" class="btn big gold hidden">ドパルーレットへ ▶</button>
+      <button id="btn-hub-match" class="btn big red hidden">試合へ ▶</button>
+      <button id="btn-to-title" class="btn small ghost">タイトルへ</button>
+    </div>
+  </section>
+
+  <!-- 算数(横向きでは 左:問題 / 右:けいさんノート) -->
+  <section id="s-quiz" class="screen hidden">
+    <div id="quiz-main" class="quiz-main">
+      <header class="quiz-head">
+        <div id="quiz-count" class="quiz-count"></div>
+        <div id="quiz-tickets" class="tickets"></div>
+      </header>
+      <div id="quiz-pick" class="pick hidden">
+        <div class="pick-title">むずかしさをえらんでね</div>
+        <button class="pick-btn lv1" data-lv="1"><span class="stars">★</span><span class="pick-txt">かんたん<span class="pick-sub"></span></span></button>
+        <button class="pick-btn lv2" data-lv="2"><span class="stars">★★</span><span class="pick-txt">ふつう<span class="pick-sub"></span></span></button>
+        <button class="pick-btn lv3" data-lv="3"><span class="stars">★★★</span><span class="pick-txt">むずかしい<span class="pick-sub"></span></span></button>
+      </div>
+      <div id="quiz-card" class="qcard hidden">
+        <div class="q-meta"><span id="q-genre" class="q-genre"></span><span id="q-level" class="q-level"></span></div>
+        <div id="q-text" class="q-text"></div>
+        <div id="q-fig" class="q-fig"></div>
+        <div id="q-choices" class="choices"></div>
+        <div id="q-hint" class="q-hint hidden"></div>
+      </div>
+      <div id="quiz-result" class="qresult hidden">
+        <div id="qr-head" class="qr-head"></div>
+        <div id="qr-set" class="qr-set"></div>
+        <div id="qr-explain" class="qr-explain"></div>
+        <button id="btn-qnext" class="btn big blue">つぎへ ▶</button>
+      </div>
+    </div>
+    <aside id="memo" class="memo">
+      <div class="memo-bar">
+        <span class="memo-title">けいさんノート</span>
+        <button class="mt on" data-tool="pen"><i style="background:#1d2b4f"></i>えんぴつ</button>
+        <button class="mt" data-tool="red"><i style="background:#e8402e"></i>赤</button>
+        <button class="mt" data-tool="eraser">けしゴム</button>
+        <button class="mt" id="memo-undo">もどす</button>
+        <button class="mt" id="memo-clear">ぜんぶけす</button>
+      </div>
+      <div class="memo-paper"><canvas id="memo-cv"></canvas></div>
+    </aside>
+  </section>
+
+  <!-- ドパルーレット -->
+  <section id="s-roul" class="screen hidden">
+    <header class="roul-head">
+      <div class="roul-title">ドパルーレット</div>
+      <div id="roul-tickets" class="tickets"></div>
+    </header>
+    <div id="roul-msg" class="roul-msg"></div>
+    <div id="roul-pitch" class="pitch small"></div>
+    <div id="slot" class="slot">
+      <div id="slot-lamp" class="slot-lamp"><span id="slot-lamp-txt"></span></div>
+      <div class="reels">
+        <div class="reel" id="reel0"><div class="reel-name"></div><div class="reel-num">--</div></div>
+        <div class="reel" id="reel1"><div class="reel-name"></div><div class="reel-num">--</div></div>
+        <div class="reel" id="reel2"><div class="reel-name"></div><div class="reel-num">--</div></div>
+      </div>
+      <div id="slot-result" class="slot-result"></div>
+    </div>
+    <div id="cmp" class="cmp hidden">
+      <div class="cmp-cards">
+        <div class="pcard" id="cmp-old"></div>
+        <div class="cmp-arrow">→</div>
+        <div class="pcard" id="cmp-new"></div>
+      </div>
+      <div id="cmp-verdict" class="cmp-verdict"></div>
+    </div>
+    <div class="roul-btns">
+      <button id="btn-spin" class="btn big gold hidden">まわす！</button>
+      <button id="btn-to-match" class="btn big red hidden">試合へ ▶</button>
+    </div>
+  </section>
+
+  <!-- 試合 -->
+  <section id="s-match" class="screen hidden">
+    <div class="board">
+      <div class="board-tour" id="m-tour"></div>
+      <div class="board-row">
+        <div class="board-team" id="m-me"></div>
+        <div class="board-score"><span id="m-s1">0</span><span class="dash">-</span><span id="m-s2">0</span></div>
+        <div class="board-team" id="m-op"></div>
+      </div>
+      <div class="board-clock" id="m-clock">キックオフ</div>
+      <div class="pk-row hidden" id="m-pk"></div>
+    </div>
+    <div class="field-anim"><div id="m-ball" class="m-ball">⚽</div></div>
+    <ul id="m-log" class="mlog"></ul>
+    <div id="m-end" class="mend hidden">
+      <div id="m-end-head" class="mend-head"></div>
+      <div id="m-end-sub" class="mend-sub"></div>
+      <button id="btn-m-next" class="btn big red"></button>
+    </div>
+  </section>
+
+  <!-- ゲームオーバー/優勝 -->
+  <section id="s-end" class="screen hidden">
+    <div id="end-head" class="end-head"></div>
+    <div id="end-body" class="end-body"></div>
+    <div id="end-team" class="pitch small"></div>
+    <button id="btn-end-new" class="btn big red">新しいチームで挑戦</button>
+    <button id="btn-end-title" class="btn small ghost">タイトルへ</button>
+  </section>
+
+  <!-- きろく / あそびかた -->
+  <section id="s-info" class="screen hidden">
+    <div id="info-body" class="info-body"></div>
+    <button id="btn-info-back" class="btn big blue">もどる</button>
+  </section>
+
+</div>
+<div id="flash" class="flash"></div>
+<div id="bigtxt" class="bigtxt"></div>
+<canvas id="fx"></canvas>
+<button id="btn-sound" class="sound-btn" aria-label="音">🔊</button>
+<script src="js/questions.js"></script>
+<script src="js/memo.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
