@@ -736,11 +736,57 @@
       `<div class="opp-ace">注目選手: ${POS[a].role} <b>${esc(OP.nm[a])}</b> <span style="color:${g[2]}">${g[1]} ${OP.ov[a]}</span></div>`;
   }
   const condTag = (c, b) => `<span class="cond k${c}">${COND[c].n}${b ? ` ${b > 0 ? "+" : "−"}${Math.abs(b)}` : ""}</span>`;   // b: 合計に たす数
+  // 勝ち上がり表: いまの大会の回戦を 階段にして、どこまで勝ち上がったかを見せる(いちばん上は 優勝のトロフィー)。
+  // at: いまの試合(⚽のいる段) / o.champ: at(決勝)に勝って優勝 / o.lost: at で負けた(o.res: そのスコア) / o.from: このチャレンジを始めた試合
+  const LAD_LABEL = { "準々決勝": "<ruby>準々<rt>じゅんじゅん</rt></ruby>|決勝", "準決勝": "<ruby>準<rt>じゅん</rt></ruby>|決勝" };   // せまい画面では「|」のところで2行に折る
+  const REDUCE = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const resTxt = r => r ? (r.pk ? "PK" : r.s) : "";
+  function renderLadder(at, o) {
+    o = o || {};
+    document.querySelectorAll(".lad-fly").forEach(e => e.remove());
+    const R = S.run, st = STAGES[at], tour = TOURS[st.tour], first = STAGES.findIndex(s => s.tour === st.tour), fin = first + tour.rounds.length - 1;
+    const res = R.res || [], from = o.from != null ? o.from : (R.from || 0), wins = at - from + (o.champ ? 1 : 0), left = fin - at + 1;
+    const steps = tour.rounds.map((r, i) => {
+      const idx = first + i, won = idx < at || (o.champ && idx === at), now = idx === at && !o.champ, lost = now && o.lost;
+      const mark = won ? `<span class="lad-mark ok">○${resTxt(res[idx])}</span>` : lost ? `<span class="lad-mark ng">✕${resTxt(o.res)}</span>` : now ? `<span class="lad-mark me"><i>⚽</i></span>` : "";
+      const lab = (LAD_LABEL[r] || r).split("|").map(x => `<span class="seg">${x}</span>`).join("<wbr>");
+      return `<div class="lad-step${won ? " won" : ""}${now ? " now" : ""}${lost ? " lost" : ""}${idx === fin ? " fin" : ""}" style="--i:${i}">${mark}<span class="lad-lab">${lab}</span></div>`;
+    }).join("");
+    const cup = `<div class="lad-step cup${o.champ ? " got" : ""}" style="--i:${tour.rounds.length}"><span class="lad-mark"><i>🏆</i></span><span class="lad-lab"><span class="seg">優勝</span></span></div>`;
+    const right = o.champ ? `<span class="lad-left win">優勝!!</span>`
+      : o.lost ? (o.record ? `<span class="lad-left rec">さいこう記録!</span>` : "")
+      : left === 1 ? `<span class="lad-left win">勝てば 優勝!!</span>` : `<span class="lad-left">あと<b>${left}</b>勝で 優勝!</span>`;
+    const streak = wins >= 2 && !o.lost ? `<span class="lad-streak">${wins}連勝${o.champ && at === STAGES.length - 1 ? "" : "中"}!</span>` : "";
+    $("m-ladder").innerHTML = `<div class="lad-head"><span class="lad-tour t${st.tour}">${tour.name}</span>${streak}${right}</div><div class="lad-steps">${steps}${cup}</div>`;
+  }
+  // 勝ったあと: いまの段に ○とスコアがついて、⚽が 1だん上へ とぶ(決勝なら トロフィーへ)
+  async function ladderWin(at, champ, from) {
+    await sleep(300);
+    const box = $("m-ladder"), b0 = box.querySelector(".lad-mark.me i"), r0 = b0 && b0.getBoundingClientRect(), fs = b0 && getComputedStyle(b0).fontSize;
+    renderLadder(champ ? at : at + 1, { champ, from });
+    const first = STAGES.findIndex(s => s.tour === STAGES[at].tour), steps = box.querySelectorAll(".lad-step");
+    const m = steps[at - first].querySelector(".lad-mark"); if (m) m.classList.add("new");
+    const num = box.querySelector(".lad-left"); if (num) num.classList.add("pop");
+    const dest = champ ? steps[steps.length - 1] : steps[at - first + 1], tgt = dest && dest.querySelector(".lad-mark i");
+    if (!dest) return;
+    if (champ) dest.classList.remove("got");   // トロフィーは ⚽が とどいてから 光らせる
+    const land = () => dest.classList.add(champ ? "got" : "arrive");
+    if (!r0 || !tgt || REDUCE || !Element.prototype.animate) { land(); return; }
+    const r1 = tgt.getBoundingClientRect(), fly = document.createElement("i");
+    fly.className = "lad-fly"; fly.textContent = "⚽"; fly.style.cssText = `left:${r0.left}px;top:${r0.top}px;font-size:${fs}`;
+    document.body.appendChild(fly);
+    if (!champ) tgt.style.visibility = "hidden";
+    const dx = r1.left - r0.left + (r1.width - r0.width) / 2, dy = r1.top - r0.top + (r1.height - r0.height) / 2;
+    const an = fly.animate([{ transform: "none" }, { transform: `translate(${dx / 2}px, ${dy / 2 - 36}px)`, offset: .5 }, { transform: `translate(${dx}px, ${dy}px)` }],
+      { duration: Math.round(700 * (FAST ? 0.15 : 1)), easing: "ease-in-out", fill: "forwards" });
+    try { await an.finished; } catch (e) { /* とちゅうで 画面がかわった */ }
+    fly.remove(); tgt.style.visibility = ""; land();
+  }
   let AUTO = 0;   // 勝ったあと、自動で つぎへ進むタイマー
   async function startMatch() {
     const R = S.run;
     clearTimeout(AUTO);
-    if (!R.live) { R.live = true; R.from = R.stage; R.best0 = S.best; R.season = (R.season || 0) + 1; R.tickets = []; R.tIdx = 0; }   // チャレンジのはじまり
+    if (!R.live) { R.live = true; R.from = R.stage; R.best0 = S.best; R.season = (R.season || 0) + 1; R.tickets = []; R.tIdx = 0; R.res = []; }   // チャレンジのはじまり(res: この大会チャレンジで勝った試合のスコア)
     if (R.mseed == null) R.mseed = ri(1, 2147483646);
     const st = STAGES[R.stage], OP = oppOf(R, R.stage), opp = R.opps[R.stage];
     save();
@@ -765,14 +811,16 @@
     ev.sort((a, b) => a.m - b.m);
 
     show("s-match");
-    $("m-tour").textContent = stageLabel(R.stage); $("m-me").textContent = R.name; $("m-op").textContent = opp;
+    $("m-tour").innerHTML = `<span class="bt-tour">${TOURS[st.tour].name}</span><span class="bt-round${st.final ? " fin" : ""}">${st.round}${st.final ? "!!" : ""}</span>`; $("m-me").textContent = R.name; $("m-op").textContent = opp;
     $("m-s1").textContent = "0"; $("m-s2").textContent = "0"; $("m-log").innerHTML = ""; $("m-end").classList.add("hidden"); $("m-pk").classList.add("hidden");
     $("m-clock").textContent = "キックオフ"; $("m-ball").style.left = "50%";
     const info = (a, b) => { $("m-me-info").innerHTML = `合計 <b>${Tsum}</b>${a ? condTag(...a) : ""}`; $("m-op-info").innerHTML = `合計 <b>${Osum}</b>${b ? condTag(...b) : ""}`; };   // a, b: [調子, 調子の数]
-    info();
+    info(); renderLadder(R.stage);
+    log(`${stageLabel(R.stage)} キックオフ!`, "info");
     log(`<b>${esc(R.name)}</b> 合計${Tsum} 対 <b>${esc(opp)}</b> 合計${Osum}`, "info");
-    const top = STAGES.findIndex(s => s.tour === st.tour) === R.stage;   // 大会のさいしょの試合は、大会の名前も
-    await bigText(`${top ? TOURS[st.tour].name + "<br>" : ""}${st.round}${st.final ? "!!" : ""}<br><small>vs ${esc(opp)}</small>`, st.final ? "red" : "gold", top ? 1300 : 900);
+    const top = STAGES.findIndex(s => s.tour === st.tour) === R.stage, nx = STAGES[R.stage + 1];   // top: 大会のさいしょの試合
+    const call = st.final ? "勝てば 優勝!!" : nx && nx.final ? "勝てば 決勝!" : "";
+    await bigText(`<small>${TOURS[st.tour].name}</small><br>${st.round}${st.final ? "!!" : ""}<br><small>vs ${esc(opp)}</small>${call ? `<span class="call">${call}</span>` : ""}`, st.final ? "red" : "gold", top || call ? 1300 : 1000);
     // きょうの調子を くじで見せる
     $("m-clock").textContent = "きょうの調子は…?";
     const rc = () => { const k = ri(0, 4); return [k, ri(COND[k].lo, COND[k].hi)]; };   // くじの見せかけ(けっかには関係ない)
@@ -824,7 +872,7 @@
     let win = s1 > s2, pkTxt = "";
     if (s1 === s2) { await sleep(300); const pk = await penalty(R, OP, rnd); win = pk.win; pkTxt = ` (PK ${pk.a}-${pk.b})`; }
     await sleep(250);
-    finishMatch(win, `${s1}-${s2}${pkTxt}`);
+    finishMatch(win, `${s1}-${s2}${pkTxt}`, { s: `${s1}-${s2}`, pk: !!pkTxt });
   }
   function log(html, cls) { const li = document.createElement("li"); li.className = cls || ""; li.innerHTML = html; $("m-log").prepend(li); return li; }
   function pulse(id) { const el = $(id); el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); }
@@ -849,14 +897,16 @@
     }
     return { win: a > b, a, b };
   }
-  function finishMatch(win, score) {
-    const R = S.run, st = STAGES[R.stage], tour = TOURS[st.tour], opp = R.opps[R.stage];
+  function finishMatch(win, score, res) {
+    const R = S.run, at = R.stage, st = STAGES[at], tour = TOURS[st.tour], opp = R.opps[at], from = R.from || 0;
     $("m-end").classList.remove("hidden");
     R.games = (R.games || 0) + 1; R.mseed = null;
     if (win) {
+      (R.res = R.res || [])[at] = res;
       R.stage++; S.best = Math.max(S.best, R.stage);
       if (st.final) S.titles[st.tour]++;
       SFX.fanfare(); confetti(st.final ? 220 : 90, st.final);
+      ladderWin(at, st.final, from);
       if (R.stage >= STAGES.length) {   // 日本一！
         S.champion = (S.champion || 0) + 1; endChallenge(true, score, opp);
         $("m-end-head").innerHTML = `<span class="ok">日本一!!!</span>`; $("m-end-sub").textContent = `全国大会 決勝 ${score}`;
@@ -864,14 +914,16 @@
         autoNext("表しょう式へ ▶", 5000, results);
       } else {
         const nx = STAGES[R.stage];
-        $("m-end-head").innerHTML = `<span class="ok">${st.final ? tour.name + " 優勝!!" : "勝利！"}</span>`;
-        $("m-end-sub").textContent = st.final ? `${score}　つぎは ${TOURS[nx.tour].name} だ！` : `${score}　${st.round} 突破！ つぎは ${nx.round}${nx.final ? "!!" : ""}`;
+        $("m-end-head").innerHTML = `<span class="ok">${st.final ? tour.name + " 優勝!!" : st.round + " 突破！"}</span>`;
+        $("m-end-sub").textContent = st.final ? `${score}　つぎは ${TOURS[nx.tour].name} だ！` : `${score} で勝利！ つぎは ${nx.final ? "いよいよ 決勝!!" : nx.round}`;
         if (st.final) bigText(`${tour.name}<br>優勝!!`, "rainbow", 1800);
-        autoNext(st.final ? `${TOURS[nx.tour].name}へ ▶` : "つぎの試合へ ▶", st.final ? 4200 : 2600, startMatch);
+        autoNext(st.final ? `${TOURS[nx.tour].name}へ ▶` : `${nx.round}へ ▶`, st.final ? 4200 : 2600, startMatch);
       }
     } else {
       SFX.wrong();
       S.best = Math.max(S.best, R.stage);
+      const b0 = R.best0 == null ? -1 : R.best0;
+      renderLadder(at, { lost: true, res, from, record: at > Math.max(b0, 0) });   // さいこう記録を こえたか(endChallenge と同じ見かた)
       endChallenge(false, score, opp);
       $("m-end-head").innerHTML = `<span class="ng">まけてしまった…</span>`;
       $("m-end-sub").textContent = `${score}　${stageLabel(R.last.lostAt)}で敗退`;
@@ -1044,7 +1096,7 @@
   sb.onclick = () => { S.sound = !S.sound; sb.textContent = S.sound ? "🔊" : "🔇"; save(); if (S.sound) SFX.good(); };
 
   title();
-  window.__dopa = { S: () => S, QZ: () => QZ, Q, rollPlayer, teamPower, teamSum, fitWide, qMore };   // 動作確認用
+  window.__dopa = { S: () => S, QZ: () => QZ, Q, rollPlayer, teamPower, teamSum, fitWide, qMore, ladder: renderLadder, ladderWin };   // 動作確認用
   // 動作確認用(?demo のときだけ): 例 __dopa.force({ tier: 6, btn: "rainbow", plan: { freeze: true } })
   if (DEMO) window.__dopa.force = o => {
     FXF = o.plan || null; const tk = S.run && S.run.tickets[S.run.tIdx];
