@@ -78,7 +78,7 @@
         <div id="q-hint" class="q-hint hidden"></div>
         <div class="idk-row">
           <button id="btn-idk" class="btn-idk hidden" type="button">わからない<small><span>こたえと とき方を見る</span><span>(グレーコイン)</span></small></button>
-          <button id="btn-hint" class="btn-hint" type="button">💡 ヒント<small><span>コインは</span> <span>へらないよ</span></small></button>
+          <button id="btn-hint" class="btn-hint" type="button">💡 ヒント</button>
         </div>
       </div>
       <div id="quiz-result" class="qresult hidden">
@@ -87,7 +87,6 @@
         <div id="qr-explain" class="qr-explain"></div>
         <button id="btn-qnext" class="btn big blue">つぎへ ▶</button>
       </div>
-      <div id="q-more" class="q-more hidden" aria-hidden="true">↓ 下に つづきが あるよ</div>
     </div>
     <aside id="memo" class="memo">
       <div class="memo-bar">
@@ -149,13 +148,11 @@
       <div class="pk-row hidden" id="m-pk"></div>
     </div>
     <div class="field-anim"><div id="m-ball" class="m-ball">⚽</div></div>
-    <button id="btn-m-skip" class="btn-skip hidden" type="button">スキップして けっかを見る ▶▶</button>
     <!-- 勝ち上がり表: いまの大会の回戦を 階段にして見せる(いちばん上が 優勝のトロフィー) -->
     <div id="m-ladder" class="ladder"></div>
     <div id="m-end" class="mend hidden">
       <div id="m-end-head" class="mend-head"></div>
       <div id="m-end-sub" class="mend-sub"></div>
-      <button id="btn-m-next" class="btn big red"></button>
     </div>
     <ul id="m-log" class="mlog"></ul>
   </section>
@@ -174,6 +171,11 @@
     <button id="btn-info-back" class="btn big blue">もどる</button>
   </section>
 
+</div>
+<!-- 試合のボタン: 「スキップして けっかを見る」と「つぎの試合へ／けっかを見る」は、いつも 画面の下の 同じ場所に出す -->
+<div id="m-act" class="m-act hidden">
+  <button id="btn-m-skip" class="btn big btn-skip hidden" type="button">スキップして けっかを見る ▶▶</button>
+  <button id="btn-m-next" class="btn big red hidden" type="button"></button>
 </div>
 <div id="edge" class="edge"></div>
 <div id="flash" class="flash"></div>
