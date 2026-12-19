@@ -128,10 +128,6 @@
       </div>
       <div id="cmp-verdict" class="cmp-verdict"></div>
     </div>
-    <div class="roul-btns">
-      <button id="btn-spin" class="btn big gold hidden">まわす！</button>
-      <button id="btn-to-match" class="btn big red hidden">試合へ ▶</button>
-    </div>
   </section>
 
   <!-- 試合 -->
@@ -172,8 +168,10 @@
   </section>
 
 </div>
-<!-- 試合のボタン: 「スキップして けっかを見る」と「つぎの試合へ／けっかを見る」は、いつも 画面の下の 同じ場所に出す -->
-<div id="m-act" class="m-act hidden">
+<!-- 画面の下のボタン(ルーレットと試合): いつも 画面の いちばん下の 同じ場所に 1つだけ出す。見せ方は ぜんぶ ボタンより上に出る -->
+<div id="act-bar" class="act-bar hidden">
+  <button id="btn-spin" class="btn big gold hidden" type="button">まわす！</button>
+  <button id="btn-to-match" class="btn big red hidden" type="button">試合へ ▶</button>
   <button id="btn-m-skip" class="btn big btn-skip hidden" type="button">スキップして けっかを見る ▶▶</button>
   <button id="btn-m-next" class="btn big red hidden" type="button"></button>
 </div>

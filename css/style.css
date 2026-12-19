@@ -154,6 +154,10 @@ b { font-weight: 900; }
 .choice.right { background: #dff7e5; border-color: #2fbf5b; box-shadow: 0 3px 0 #2fbf5b; }
 .choice.wrong { background: #ffe2de; border-color: #e8402e; box-shadow: 0 3px 0 #e8402e; }
 .choice:disabled { cursor: default; }
+/* 長い答え(「B→D→C→E→A」など)で 入りきらないときは 2列に、2列でも 入りきらなければ 1列に(fitChoices) */
+.choices.c2 { grid-template-columns: 1fr 1fr; }
+.choices.c1 { grid-template-columns: 1fr; }
+.choices.c1 .choice { overflow-wrap: anywhere; }
 .qresult { margin-top: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 14px; animation: fadein .3s; }
 .qr-head { text-align: center; font-size: 34px; font-weight: 900; }
 .ok { color: #ffd54a; text-shadow: 0 0 16px rgba(255,210,60,.7), 0 3px 0 #7a3b00; }
@@ -177,7 +181,7 @@ b { font-weight: 900; }
 
 /* ルーレット */
 .roul-title { font-weight: 900; font-size: 22px; background: linear-gradient(90deg, #ff5ec8, #ffb020, #ffe14d, #4dff88, #4dc3ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.roul-msg { text-align: center; font-weight: 900; font-size: 19px; min-height: 28px; } .roul-msg small { font-size: 17px; }
+.roul-msg { text-align: center; font-weight: 900; font-size: 19px; min-height: 58px; display: flex; align-items: center; justify-content: center; }   /* 2行ぶん とっておく(高さが かわらない) */ .roul-msg small { font-size: 17px; }
 .roul-msg b { color: var(--gold); }
 .slot { background: linear-gradient(180deg, #2a1240, #150a26); border: 3px solid #ffb300; border-radius: 18px; padding: 12px; margin: 10px 0; box-shadow: 0 0 24px rgba(255,180,0,.25), inset 0 0 30px rgba(0,0,0,.6); }
 .slot-lamp { height: 44px; margin: 0 auto 10px; width: 70%; border-radius: 99px; display: grid; place-items: center; font-weight: 900; font-size: 22px; background: #2b2340; color: #fff; border: 2px solid rgba(255,255,255,.15); transition: background .2s; }
@@ -199,21 +203,25 @@ b { font-weight: 900; }
 .reel.reach { animation: reach .9s ease-in-out infinite; }
 @keyframes reach { 50% { box-shadow: 0 0 0 3px #ff3030, 0 0 12px rgba(255,48,48,.6); } }
 @keyframes popin { 0% { transform: scale(1.25); } }
-.slot-result { text-align: center; min-height: 0; }
-.slot-result.on { margin-top: 10px; animation: popin .3s; }
-.sr-grade { display: inline-block; font-family: var(--num); font-weight: 700; font-size: 64px; line-height: 1; color: #fff; background: var(--g); border-radius: 14px; padding: 2px 18px; box-shadow: 0 0 24px var(--g); }
+/* けっか(色・総合・名前を 1行に)。まわす前から 場所をとっておく(けっかが出ても 下が動かない)。まだのときは うすい「?」 */
+.slot-result { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 88px; margin-top: 10px; text-align: center; }
+.slot-result.on { animation: popin .3s; }
+.slot-result:empty::before { content: "?"; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 14px; font-family: var(--num); font-weight: 700; font-size: 50px;
+  color: rgba(207, 198, 255, .3); border: 3px dashed rgba(207, 198, 255, .22); }
+.sr-grade { display: inline-block; font-family: var(--num); font-weight: 700; font-size: 50px; line-height: 1; color: #fff; background: var(--g); border-radius: 14px; padding: 2px 18px; box-shadow: 0 0 24px var(--g); }
 .slot-result.gS .sr-grade { background: linear-gradient(135deg, #ff4d4d, #ffb020, #ffe14d, #4dff88, #4dc3ff, #8a5cff); }
-.sr-ov { font-size: 20px; margin-top: 6px; } .sr-ov b { font-family: var(--num); font-size: 30px; color: var(--gold); }
+.sr-ov { font-size: 20px; } .sr-ov b { font-family: var(--num); font-size: 30px; color: var(--gold); }
 .sr-name { font-weight: 900; font-size: 19px; }
-.cmp { background: var(--panel); border-radius: 16px; padding: 12px; border: 1px solid var(--line); }
-.cmp-cards { display: flex; align-items: center; gap: 6px; }
-.cmp-arrow { font-size: 22px; color: var(--gold); }
-.pcard { flex: 1; background: #0e1a3b; border-radius: 12px; padding: 8px; border: 2px solid transparent; font-size: 16px; }
+/* くらべる らん: いまの選手 → 新しい選手(色・総合・名前だけ)。いつも同じ場所・同じ大きさ(まわす前は「？」) */
+.cmp { background: var(--panel); border-radius: 16px; padding: 10px 12px; border: 1px solid var(--line); scroll-margin-bottom: 110px; }   /* 下のボタンに かくれないように */
+.cmp-cards { display: flex; align-items: stretch; gap: 6px; }
+.cmp-arrow { align-self: center; font-size: 22px; color: var(--gold); }
+.pcard { flex: 1; min-width: 0; min-height: 100px; display: flex; flex-direction: column; justify-content: center; background: #0e1a3b; border-radius: 12px; padding: 8px 10px; border: 2px solid transparent; font-size: 16px; }
 .pcard.better { border-color: var(--gold); box-shadow: 0 0 14px rgba(255,200,0,.4); }
 .pc-label { color: var(--sub); font-size: 15px; font-weight: 700; }
 .pc-top { font-size: 26px; } .pc-ov { font-family: var(--num); font-weight: 700; margin-left: 6px; }
-.pc-name { font-weight: 900; margin-bottom: 4px; }
-.ab { display: flex; justify-content: space-between; } .ab b { font-family: var(--num); font-size: 17px; }
+.pc-name { font-weight: 900; font-size: 17px; }
+.pc-q { font-family: var(--num); font-weight: 700; font-size: 44px; line-height: 1.2; color: #55608a; text-align: center; }
 
 /* 試合 */
 .board { background: linear-gradient(180deg, #111, #222); border: 3px solid #444; border-radius: 16px; padding: 10px; text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
@@ -230,17 +238,19 @@ b { font-weight: 900; }
 .pk-row { font-size: 22px; letter-spacing: 4px; margin-top: 4px; }
 .pk-row div:first-child { color: #8ec5ff; } .pk-row div:last-child { color: #ff9e8e; }
 .field-anim { position: relative; height: 54px; margin: 10px 0; border-radius: 12px; background: repeating-linear-gradient(90deg, #2f9e4a 0 10%, #2a9043 10% 20%); border: 2px solid #e8f5e9; overflow: hidden; }
-/* 試合のボタン(スキップして けっかを見る / つぎの試合へ・けっかを見る): いつも 画面の下の 同じ場所・同じ大きさで出す。
-   スキップ → つぎの試合へ → スキップ… と、同じ場所を おしていける */
-.m-act { position: fixed; left: 0; right: 0; bottom: 0; z-index: 54; display: flex; justify-content: center; pointer-events: none;
+/* 画面の下のボタン(ルーレット: まわす・スキップ・試合へ / 試合: スキップ・つぎの試合へ): いつも 画面の いちばん下の 同じ場所・同じ大きさで出す。
+   見せ方は ぜんぶ ボタンより上に出る。まわす → スキップ → まわす… → 試合へ → スキップ → つぎの試合へ… と、同じ場所を おしていける */
+.act-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 54; display: flex; justify-content: center; pointer-events: none;
   padding: 26px 14px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(rgba(6, 14, 34, 0), rgba(6, 14, 34, .6) 45%); }
-.m-act .btn { pointer-events: auto; width: min(100%, 532px); height: 66px; margin: 0; padding-top: 0; padding-bottom: 0; white-space: nowrap;
+.act-bar .btn { pointer-events: auto; width: min(100%, 532px); height: 66px; margin: 0; padding-top: 0; padding-bottom: 0; white-space: nowrap;
   display: flex; align-items: center; justify-content: center; }   /* 2つのボタンは 同じ大きさ(字の長さで かわらない) */
 .btn.btn-skip { color: #e6ecff; background: #1c2a56; box-shadow: inset 0 0 0 2px rgba(255,255,255,.45), 0 4px 0 #0b1530, 0 6px 16px rgba(0,0,0,.35); }   /* ふちは 内がわの かげ(大きさを かえない) */
 .btn.btn-skip:active { box-shadow: inset 0 0 0 2px rgba(255,255,255,.45), 0 1px 0 #0b1530; }
-body.on-match #app { padding-bottom: 120px; }   /* いちばん下の実況が ボタンに かくれないように */
-@media (max-width: 679px) { body.on-match .sound-btn { bottom: 100px; } }   /* せまい画面では 音のボタンを 試合のボタンの上に */
-@media (max-width: 400px) { .m-act .btn { font-size: 18px; padding-left: 8px; padding-right: 8px; } }
+body.act-on #app { padding-bottom: 120px; }   /* いちばん下の実況・くらべる らんが ボタンに かくれないように */
+body.on-roul .act-bar { z-index: 61; }   /* ルーレットの見せ方(まっくら・群れ・紙ふぶき など)より上: ボタンは いつも見えて 押せる */
+@media (max-width: 679px) { body.act-on .sound-btn { bottom: 100px; } }   /* せまい画面では 音のボタンを 下のボタンの上に */
+@media (max-width: 679px) { body.on-roul #app { padding-bottom: 170px; } #cmp { scroll-margin-bottom: 160px; } }   /* ルーレットの けっかで、くらべる らんを 音のボタンより上まで 上げる */
+@media (max-width: 400px) { .act-bar .btn { font-size: 18px; padding-left: 8px; padding-right: 8px; } }
 .btn small.dg-note { display: block; margin-top: 3px; font-size: 14px; font-weight: 700; opacity: .92; white-space: normal; }   /* 試合前: この大会は ダイジェスト */
 .field-anim::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 2px solid rgba(255,255,255,.6); }
 .m-ball { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 28px; transition: left .12s linear; }
@@ -420,23 +430,28 @@ table.rec td.num { text-align: right; font-family: var(--num); font-weight: 700;
   .hub-head { grid-area: head; } #s-hub .versus { grid-area: vs; } .hub-btns { grid-area: btns; }
   #hub-pitch { grid-area: pitch; margin: 0; justify-self: center; width: min(100%, calc((100vh - 40px) / 1.134)); width: min(100%, calc((100dvh - 40px) / 1.134)); }
 
-  /* ルーレット: 左にピッチ、右にスロット */
-  #s-roul { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; align-content: start;
-    grid-template-areas: "pitch head" "pitch msg" "pitch slot" "pitch cmp" "pitch btns"; grid-template-rows: auto auto auto auto 1fr; }
-  .roul-head { grid-area: head; } #roul-msg { grid-area: msg; } #slot { grid-area: slot; margin: 6px 0; } #cmp { grid-area: cmp; } .roul-btns { grid-area: btns; }
-  #roul-pitch { grid-area: pitch; margin: 0; justify-self: center; width: min(100%, calc((100vh - 40px) / 0.9)); width: min(100%, calc((100dvh - 40px) / 0.9)); }
-  .slot-result.on { display: flex; align-items: center; justify-content: center; gap: 14px; }
-  .sr-grade { font-size: 50px; }
-  .sr-ov { margin-top: 0; }
+  /* ルーレット: 左にピッチ、右にスロット。右の列は いつも同じ枠(見出し・案内・スロット・くらべる らん、いちばん下に ボタン)で、
+     けっかが出ても ボタンは動かない。ピッチは くらべる らんの下はしまで のばして、左右の高さを そろえる(左下は 音のボタン) */
+  #s-roul { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px;
+    grid-template-areas: "pitch head" "pitch msg" "pitch slot" "pitch cmp" ". act"; grid-template-rows: auto auto 1fr auto 82px;
+    min-height: calc(100vh - 28px); min-height: calc(100dvh - 28px); }
+  .roul-head { grid-area: head; } #roul-msg { grid-area: msg; } #cmp { grid-area: cmp; }
+  #slot { grid-area: slot; margin: 6px 0 10px; display: flex; flex-direction: column; justify-content: space-evenly; }   /* のこりの高さは スロットに */
+  #roul-pitch { grid-area: pitch; margin: 0; width: 100%; aspect-ratio: auto; }   /* 列の高さいっぱい */
+  #s-roul .reel { padding: 10px 2px 8px; } #s-roul .reel-name { font-size: 16px; } #s-roul .reel-num { font-size: 46px; }   /* スロットが 高いぶん リールを大きく */
+  /* 画面の下のボタン: ルーレットは 右の列の いちばん下(はばも 右の列に そろえる) */
+  body.on-roul .act-bar { left: calc((100vw - min(100vw, 1280px)) / 2 + 18px + (min(100vw, 1280px) - 60px) / 2 + 24px);
+    padding: 0 0 calc(16px + env(safe-area-inset-bottom)); }
+  body.on-roul .act-bar .btn { width: 100%; }
 
   /* 試合: 左にスコアボード・けっか、右に勝ち上がり表(スコアボードのとなり)と実況 */
   #s-match { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; align-content: start;
     grid-template-areas: "board ladder" "field log" "end log"; grid-template-rows: auto auto 1fr; }
   .board { grid-area: board; } .field-anim { grid-area: field; } #m-end { grid-area: end; align-self: start; }
-  /* 試合のボタン: 左の列(スコアボード・けっか)の いちばん下。左下の 音のボタンに かからないように */
-  .m-act { right: auto; left: calc((100vw - min(100vw, 1280px)) / 2 + 18px); width: calc((min(100vw, 1280px) - 60px) / 2);
+  /* 試合のボタン: 左の列(スコアボード・けっか)の いちばん下。左下の 音のボタンに かからないように(ルーレットは 右の列: 上を見て) */
+  .act-bar { right: auto; left: calc((100vw - min(100vw, 1280px)) / 2 + 18px); width: calc((min(100vw, 1280px) - 60px) / 2);
     padding: 0 46px calc(14px + env(safe-area-inset-bottom)); background: none; }
-  body.on-match #app { padding-bottom: 16px; }
+  body.act-on #app { padding-bottom: 16px; }
   #m-ladder { grid-area: ladder; margin: 0; display: flex; flex-direction: column; justify-content: space-between; }   /* 高さを スコアボードに そろえる */
   #m-log { grid-area: log; margin-top: 10px; max-height: calc(100vh - 290px); max-height: calc(100dvh - 290px); }
   .board-score { font-size: 72px; }
@@ -487,7 +502,9 @@ table.rec td.num { text-align: right; font-family: var(--num); font-weight: 700;
 .tv-r, .tv-f { color: #c0392b; font-weight: 900; font-size: 17px; }
 
 /* ---------- 自動入れかえ・再チャレンジ ---------- */
-.cmp-verdict { margin-top: 10px; text-align: center; font-weight: 900; font-size: 20px; }
+.cmp-verdict { margin-top: 8px; min-height: 52px; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 900; font-size: 20px; }   /* 2行ぶんの 場所をとっておく */
+.cmp-verdict.wait { color: var(--sub); font-size: 16px; }
+.cmp-verdict.wait small { display: block; color: var(--sub); font-size: 14px; font-weight: 700; }
 .cmp-verdict.swap { color: #ffd34d; animation: pulse 1s 2; }
 .cmp-verdict.keep { color: #aab3cf; font-size: 17px; }
 .round-name .retry { display: inline-block; margin-left: 6px; font-size: .5em; color: #ffd34d; vertical-align: middle; }
