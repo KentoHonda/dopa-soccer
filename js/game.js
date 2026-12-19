@@ -1,4 +1,4 @@
-// ドパサッカー: 算数3問 → ドパルーレット3回 → 試合、をくり返して世田谷大会から全国大会まで勝ちぬく。
+// ドパサッカー: 算数3問 → ドパルーレット → 大会チャレンジ(勝つかぎり つぎの試合へ)、をくり返して 世田谷大会から全国大会まで勝ちぬく。
 (function () {
   "use strict";
   const $ = id => document.getElementById(id);
@@ -14,16 +14,21 @@
   /* ---------- 決まりごと ---------- */
   const GRADES = [[90, "S", "#ff5ec8"], [80, "A", "#d94ae0"], [70, "B", "#e8402e"], [60, "C", "#f08018"], [50, "D", "#e0b400"], [40, "E", "#3fae4a"], [20, "F", "#42a8e8"], [0, "G", "#9aa8bd"]];
   const gradeOf = v => GRADES.find(g => v >= g[0]);
-  // ルーレットの当たり帯(参考: 野球人生スロットの7段階)。設定が高いほど上の帯が出やすい
+  // ルーレットの当たり帯(参考: 野球人生スロットの7段階)
   const TIERS = [[30, 39], [40, 49], [50, 59], [60, 69], [70, 79], [80, 89], [90, 99]];
-  const SET_W = {
-    1: [30, 30, 22, 11, 5, 1.6, 0.4],
-    2: [22, 28, 25, 15, 7, 2.4, 0.6],
-    3: [14, 24, 28, 19, 10, 4, 1],
-    4: [6, 14, 26, 27, 17, 8, 2],
-    5: [2, 8, 18, 29, 25, 14, 4],
-    6: [0, 3, 12, 25, 30, 21, 9],
-  };
+  // 当たり帯の出やすさ。スカウト力(算数の いっぱつ正解 +3・ヒントを見て正解 +1)が高いほど、強い選手が来る。コインの色がいいほど、さらに強い。
+  // 目安(ホップ8割・ステップ5割・ジャンプ3割を いっぱつ正解)で、算数10回で世田谷優勝・20回で都大会優勝・30回で日本一。
+  // てきとうに答えると、日本一まで その倍以上かかる(回数ではなく、正解で強くなる)。
+  const SCOUT = { a: 28, b: 1.9 / 6, cap: 92, sd: 9, bon: [0, -12, -7, -2, 2, 7, 12], jp: [0, 0, 0, 0, 0.3, 0.8, 1.6] };
+  const erf = x => { const sg = Math.sign(x); x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x);
+    return sg * (1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x)); };
+  const Phi = z => 0.5 * (1 + erf(z / Math.SQRT2));
+  function tierW(coin, sp) {
+    const mu = Math.min(SCOUT.cap, SCOUT.a + SCOUT.b * (sp || 0)) + SCOUT.bon[coin], E = [-1e9, 40, 50, 60, 70, 80, 90, 1e9];
+    const w = TIERS.map((_, t) => (Phi((E[t + 1] - 0.5 - mu) / SCOUT.sd) - Phi((E[t] - 0.5 - mu) / SCOUT.sd)) * 100);
+    w[6] += SCOUT.jp[coin];   // 金・虹コインには、ごくまれに大当たり(S)
+    return w;
+  }
   // 予告ランプの色(当たり帯ごとの出やすさ)。赤でもハズレることがあるのがドパ。金は A 以上(当たり帯5〜)、虹は S(当たり帯6)だけ
   const LAMP = [
     [["blue", 80], ["green", 18], ["red", 2]],
@@ -56,14 +61,27 @@
   ];
   const STAGES = []; TOURS.forEach((t, ti) => t.rounds.forEach((r, ri_) => STAGES.push({ tour: ti, round: r, pow: t.pow[ri_], final: ri_ === t.rounds.length - 1 })));
   const stageLabel = i => `${TOURS[STAGES[i].tour].name} ${STAGES[i].round}`;
+  const FINALS = STAGES.map((s, i) => s.final ? i : -1).filter(i => i >= 0);   // それぞれの大会の決勝(5・10・16試合目)
 
   /* ---------- 保存 ---------- */
   const KEY = "dopa-soccer-v1";
   let S = load();
   function load() {
-    try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && v.stats) { v.waza = v.waza || {}; v.recentGenres = v.recentGenres || []; v.recent = v.recent || []; return v; } } catch (e) { /* 初回 */ }
+    try {
+      const v = JSON.parse(localStorage.getItem(KEY));
+      if (v && v.stats) {
+        v.waza = v.waza || {}; v.recentGenres = v.recentGenres || []; v.recent = v.recent || [];
+        // titles = [世田谷大会, 東京都大会, 全国大会] で優勝した回数(前の版のセーブは、さいこう記録から おこす)
+        if (v.run && v.run.scout == null) {   // 前の版のセーブ: これまでの正解と、いまのチームの強さの 大きいほうから おこす(急に弱い選手ばかりにならないように)
+          const ovs = Object.values(v.run.players || {}).map(p => p.ov || 0), T = ovs.length ? ovs.reduce((x, y) => x + y, 0) / ovs.length : 0;
+          v.run.scout = Math.max(0, 3 * (v.run.c || 0) + Math.round(0.6 * ((v.run.q || 0) - (v.run.c || 0))), Math.round((T - 12 - SCOUT.a) / SCOUT.b));
+        }
+        const c = v.champion || 0; v.titles = v.titles || [Math.max(c, v.best > FINALS[0] ? 1 : 0), Math.max(c, v.best > FINALS[1] ? 1 : 0), c];
+        return v;
+      }
+    } catch (e) { /* 初回 */ }
     // stats[ジャンル] = {n: 答えた数, c: いっぱつ正解の数} / waza[ワザ名] = そのワザの問題をいっぱつ正解した数
-    return { run: null, stats: {}, best: -1, recent: [], recentGenres: [], teamName: "", total: 0, correct: 0, champion: 0, sound: true, waza: {} };
+    return { run: null, stats: {}, best: -1, recent: [], recentGenres: [], teamName: "", total: 0, correct: 0, champion: 0, titles: [0, 0, 0], sound: true, waza: {} };
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 保存できなくても遊べる */ } }
 
@@ -99,6 +117,9 @@
     kick: () => { noise(0.08, 0.3, 0, 3000); tone(120, 0.1, "square", 0.12); },
     glint: () => [1568, 2093, 2637].forEach((f, i) => tone(f, 0.1, "sine", 0.04, i * 0.06)),
     off: () => { tone(70, 0.06, "square", 0.2); noise(0.05, 0.2, 0, 4000); },   // プツン(フリーズ)
+    // 試合のハラハラ
+    roll: () => { for (let i = 0; i < 8; i++) tone(140 + i * 12, 0.05, "square", 0.05, i * 0.055); },   // シュート…(ドラムロール)
+    heart: () => { tone(70, 0.12, "sine", 0.22); tone(60, 0.14, "sine", 0.18, 0.18); },              // ドクン(のこりわずか)
   };
   // ザーッという音(群れ・爆発・カットインの風)。f が低いほど こもった音
   function noise(dur, vol, at, f) {
@@ -126,6 +147,7 @@
   function confetti(n, rainbow) {
     const cols = rainbow ? RAINBOW : GOLDS;
     for (let i = 0; i < n; i++) parts.push({ x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * 0.4, vx: (Math.random() - 0.5) * 4, vy: 2 + Math.random() * 5, r: (4 + Math.random() * 6) * devicePixelRatio, c: pick(cols), a: Math.random() * 6, va: (Math.random() - 0.5) * 0.3, life: 200 + Math.random() * 80 });
+    if (parts.length > 700) parts.splice(0, parts.length - 700);   // 画面がうらにある間(描画が止まる)に たまりすぎないように
     if (!raf) raf = requestAnimationFrame(step);
   }
   // 1点から粒が飛び散る(x, y は画面の位置)
@@ -135,6 +157,7 @@
       const a = Math.random() * Math.PI * 2, s = (0.35 + Math.random() * 0.65) * (speed || 10) * d;
       parts.push({ x: x * d, y: y * d, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: (3 + Math.random() * 5) * d, c: pick(cols), a: Math.random() * 6, va: (Math.random() - 0.5) * 0.4, life: 45 + Math.random() * 35, f: 0.92 });
     }
+    if (parts.length > 700) parts.splice(0, parts.length - 700);   // 画面がうらにある間(描画が止まる)に たまりすぎないように
     if (!raf) raf = requestAnimationFrame(step);
   }
   const center = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
@@ -171,13 +194,21 @@
   const name = () => pick(SEI) + " " + pick(MEI);
   function makePlayer(role, abil) { const ov = Math.round(abil.reduce((a, b) => a + b, 0) / abil.length); return { name: name(), role, abil, ov }; }
   function rookie(role) { return makePlayer(role, [ri(22, 40), ri(22, 40), ri(22, 40)]); }
+  // 3つの能力は ばらばらでよい(パスは強いけど シュートは弱い、など)。総合(3つの平均)は 当たり帯の中におさめる(見せ方の約束のため)
+  function spreadAbil(ov) {
+    for (let t = 0; t < 60; t++) {
+      const sp = ri(3, 22), a = [ov + ri(-sp, sp), ov + ri(-sp, sp)]; a.push(3 * ov - a[0] - a[1]);
+      if (a.every(v => v >= 5 && v <= 99)) return a;
+    }
+    return [ov, ov, ov];
+  }
   function rollPlayer(role, setting, tierIn) {   // tierIn: 先に決めておいた当たり帯(ボタンが光る見せ方のため)
-    const tier = tierIn != null ? tierIn : pickW(SET_W[setting]), [lo, hi] = TIERS[tier];
-    const abil = [ri(lo, hi), ri(lo, hi), ri(lo, hi)];
-    if (Math.random() < 0.25) { const k = ri(0, 2); abil[k] = clamp(abil[k] + ri(3, 9), 1, 99); }   // とびぬけた武器
-    const p = makePlayer(role, abil); p.tier = tier; p.setting = setting; return p;
+    const tier = tierIn != null ? tierIn : pickW(tierW(setting, S.run ? S.run.scout : 0)), [lo, hi] = TIERS[tier];
+    const p = makePlayer(role, spreadAbil(ri(lo, hi))); p.tier = tier; p.setting = setting; return p;
   }
   function teamPower(run) { const v = POS.map(p => run.players[p.id].ov); return Math.round(v.reduce((a, b) => a + b, 0) / v.length * 10) / 10; }
+  const sumOf = a => a.reduce((x, y) => x + y, 0);
+  const teamSum = run => sumOf(POS.map(p => run.players[p.id].ov));   // チーム力(8人の総合を たした数)
   function gradeBadge(v) { const g = gradeOf(v); return `<span class="grade" style="--g:${g[2]}">${g[1]}</span>`; }
 
   /* ---------- 画面 ---------- */
@@ -211,29 +242,37 @@
     show("s-title");
   }
   function bestLabel(w) { return w >= STAGES.length ? "全国大会 優勝(日本一)" : w === 0 ? `${stageLabel(0)} 敗退` : `${stageLabel(w)} 進出`; }
+  // 大会ごとの あいてのチームを くじで決める(チャレンジのたびに かわる)
+  function drawOpps() { const opps = []; TOURS.forEach(t => { const pool = t.teams.slice().sort(() => Math.random() - 0.5); t.rounds.forEach((_, i) => opps.push(pool[i])); }); return opps; }
   function newRun() {
     S.teamName = ($("team-name").value || "").trim() || "ドパFC";
     const players = {}; POS.forEach(p => players[p.id] = rookie(p.role));
-    const opps = []; TOURS.forEach(t => { const pool = t.teams.slice().sort(() => Math.random() - 0.5); t.rounds.forEach((_, i) => opps.push(pool[i])); });
-    S.run = { name: S.teamName, players, stage: 0, opps, tickets: [], tIdx: 0, lost: 0, games: 0, q: 0, c: 0 };   // lost: いまの試合で負けた回数
+    // live: 大会チャレンジのとちゅう(勝ちつづけている間は、算数なしで つぎの試合へ) / from: このチャレンジを始めた試合
+    // season: チャレンジの回数 / last: さいごのチャレンジのけっか(イエーイの画面で見せる)
+    S.run = { name: S.teamName, players, stage: 0, opps: drawOpps(), tickets: [], tIdx: 0, games: 0, q: 0, c: 0, scout: 0, live: false, from: 0, season: 0, last: null };
     save(); hub();
   }
 
   /* ---------- 試合前 ---------- */
   function hub() {
-    const R = S.run, st = STAGES[R.stage];
+    const R = S.run;
+    if (R.last && !R.last.seen) { results(); return; }   // チャレンジのけっか(イエーイ)を見ないまま閉じていたら、先に見せる
+    const st = STAGES[R.stage], n = R.live ? R.season : (R.season || 0) + 1;
     $("hub-tour").textContent = TOURS[st.tour].name; $("hub-tour").className = "tour-name t" + st.tour;
-    $("hub-round").innerHTML = st.round + (st.final ? "!!" : "") + (R.lost ? ` <small class="retry">再チャレンジ ${R.lost + 1}回目</small>` : "");
+    $("hub-round").innerHTML = st.round + (st.final ? "!!" : "") + (n > 1 ? ` <small class="retry">チャレンジ ${n}回目</small>` : "");
     $("hub-progress").innerHTML = TOURS.map((t, ti) => `<div class="pg-tour"><span class="pg-name">${t.name.replace("大会", "")}</span>${t.rounds.map((r, i) => {
       const idx = STAGES.findIndex(s => s.tour === ti && s.round === r); return `<i class="${idx < R.stage ? "won" : idx === R.stage ? "now" : ""}" title="${r}"></i>`; }).join("")}</div>`).join("");
-    const tp = teamPower(R), op = st.pow;
-    $("vs-me-name").textContent = R.name; $("vs-me-power").innerHTML = `${gradeBadge(tp)} ${tp}`;
-    $("vs-op-name").textContent = R.opps[R.stage]; $("vs-op-power").innerHTML = `${gradeBadge(op)} ${op}`;
+    const OP = oppOf(R, R.stage), tp = teamPower(R), op = sumOf(OP.ov) / POS.length;
+    $("vs-me-name").textContent = R.name; $("vs-me-power").innerHTML = `${gradeBadge(tp)}<small>合計</small>${teamSum(R)}`;
+    $("vs-op-name").textContent = R.opps[R.stage]; $("vs-op-power").innerHTML = `${gradeBadge(op)}<small>合計</small>${sumOf(OP.ov)}`;
+    $("hub-opp").innerHTML = oppLine(OP);
     renderPitch($("hub-pitch"), R);
     // ルーレットの途中ならルーレットへ、回し終えていたら試合へ(ページを開き直しても算数をやり直せないように)
-    const has = R.tickets.length > 0, pending = has && R.tIdx < R.tickets.length, ready = has && !pending;
-    $("btn-quiz").classList.toggle("hidden", has); $("btn-to-roulette").classList.toggle("hidden", !pending); $("btn-hub-match").classList.toggle("hidden", !ready);
-    show("s-hub");
+    // 大会チャレンジのとちゅう(勝ちつづけている間)は、算数なしで つぎの試合へ
+    const has = R.tickets.length > 0, pending = !R.live && has && R.tIdx < R.tickets.length, ready = R.live || (has && !pending);
+    $("btn-quiz").classList.toggle("hidden", has || R.live); $("btn-to-roulette").classList.toggle("hidden", !pending); $("btn-hub-match").classList.toggle("hidden", !ready);
+    $("btn-hub-match").textContent = R.live ? "つぎの試合へ ▶" : "試合へ ▶";
+    save(); show("s-hub");   // あいての選手を はじめて作ったときのために保存
   }
 
   /* ---------- 算数 ---------- */
@@ -313,7 +352,8 @@
     $("q-choices").querySelectorAll(".choice").forEach((b, k) => { b.disabled = true; if (k === q.answer) b.classList.add("right"); else if (k === i) b.classList.add("wrong"); });
     const st = S.stats[q.genre] || (S.stats[q.genre] = { n: 0, c: 0 }); st.n++; if (first) st.c++;
     S.total++; if (first) S.correct++;
-    if (S.run) { S.run.q++; if (first) S.run.c++; }
+    const sp = first ? 3 : ok ? 1 : 0;   // スカウト力(いっぱつ正解 +3・ヒントを見て正解 +1)
+    if (S.run) { S.run.q++; if (first) S.run.c++; S.run.scout = (S.run.scout || 0) + sp; }
     if (first && q.waza) S.waza[q.waza.name] = (S.waza[q.waza.name] || 0) + 1;
     // コインの色は運しだい(いっぱつ正解ほど・ジャンプほど いい色が出やすい)。答える前に色は見せない
     const set = rollCoin(COIN_W[QZ.lv][ok ? QZ.miss : 3]);
@@ -324,7 +364,8 @@
     setTimeout(() => {
       $("q-hint").classList.add("hidden");
       $("qr-head").innerHTML = first ? `<span class="ok">せいかい！</span>` : ok ? `<span class="ok">ヒントで せいかい！</span>` : `<span class="ng">ざんねん…</span>`;
-      $("qr-set").innerHTML = `${coin(set, "big")}<div class="coin-msg">${set === 6 ? "虹コイン！ ラッキー！" : set === 5 ? "金コイン！ やった！" : ok ? "ゲット！" : "運だめしコイン"}</div>`;
+      $("qr-set").innerHTML = `${coin(set, "big")}<div class="coin-msg">${set === 6 ? "虹コイン！ ラッキー！" : set === 5 ? "金コイン！ やった！" : ok ? "ゲット！" : "運だめしコイン"}</div>` +
+        (sp && S.run ? `<div class="scout-up">スカウト力 <b>+${sp}</b> <small>(いま ${S.run.scout})</small></div>` : "");
       if (set >= 5) setTimeout(() => { SFX.good(); confetti(set === 6 ? 90 : 40, set === 6); }, 700);
       const w = q.waza, tip = w ? `<div class="qr-tip waza-tip"><b>${w.icon} 今日のワザ「${w.name}」</b>${first ? `<span class="waza-up">ワザ図鑑 ${S.waza[w.name]}回目！</span>` : ""}<br>${q.tip}</div>`
         : q.tip ? `<div class="qr-tip"><b>💡コツ</b> ${q.tip}</div>` : "";
@@ -356,6 +397,7 @@
   function roulRender(flashPos) {
     const R = S.run, done = R.tIdx >= R.tickets.length;
     tickets($("roul-tickets"), R.tickets, R.tIdx);
+    $("roul-scout").textContent = `スカウト力 ${R.scout || 0}`;
     renderPitch($("roul-pitch"), R, { selectable: !done && !RL.busy, selected: done ? null : RL.sel, flash: flashPos,
       onPick: id => { if (RL.busy || done) return; RL.sel = id; RL.last = null; $("cmp").classList.add("hidden"); SFX.tick(); roulRender(); } });
     $("btn-spin").classList.toggle("hidden", done || !RL.sel || RL.busy);
@@ -366,7 +408,7 @@
       [0, 1, 2].forEach(i => { const r = $("reel" + i); r.querySelector(".reel-name").textContent = role ? ABIL[role][i] : "-"; r.querySelector(".reel-num").textContent = "--"; r.className = "reel"; r.style.removeProperty("--g"); });
       $("slot-lamp").className = "slot-lamp"; $("slot-lamp-txt").textContent = ""; $("slot-result").innerHTML = "";
     }
-    $("roul-msg").innerHTML = done ? `ルーレット終了！ チーム力 <b>${teamPower(R)}</b>` :
+    $("roul-msg").innerHTML = done ? `ルーレット終了！ チーム力(合計) <b>${teamSum(R)}</b>` :
       RL.busy ? `<b>${RL.sel.replace(/\d/, "")}</b> をスカウト中…` :
       `${RL.sel === weakest() ? "いちばん弱い " : ""}<b>${RL.sel.replace(/\d/, "")}</b> をスカウト！ ${coin(R.tickets[R.tIdx].set)} で まわそう<br><small>強い選手が出たら自動で入れかえ(ほかの選手をタップしてえらんでもOK)</small>`;
     // 押す前からボタンが光る(この1回の当たり帯は preRoll で決めてある)
@@ -391,7 +433,7 @@
   function preRoll() {
     const R = S.run, tk = R && R.tickets[R.tIdx];
     if (!tk || tk.tier != null) return;
-    const t = tk.tier = pickW(SET_W[tk.set]);
+    const t = tk.tier = pickW(tierW(tk.set, R.scout));
     tk.btn = chance(FXP.btn[t]) ? (t === 6 ? (chance(0.75) ? "rainbow" : "gold") : t === 5 ? (chance(0.65) ? "gold" : "red") : "red") : null;
     save();
   }
@@ -555,7 +597,7 @@
       reels.forEach((r, i) => spinReel(i));
       await sleep(800); stopReel(0);
       await sleep(500); stopReel(1);
-      const reach = p.abil[0] >= 75 && p.abil[1] >= 75;
+      const reach = P.pk || (p.abil[0] + p.abil[1]) / 2 >= 76;   // 能力はばらばらなので、1つ目と2つ目の平均で決める(PK 対決のときは かならずリーチ)
       if (reach) {
         reels[2].classList.add("reach"); SFX.reach(); bigText("リーチ!!", "red", 900);
         if (P.pk) { await sleep(950); await fxPK(P.lv); } else await sleep(1700);
@@ -578,7 +620,7 @@
     const pos = RL.sel, old = R.players[pos], better = p.ov > old.ov;
     $("cmp-old").innerHTML = pcard(old, "いまの選手"); $("cmp-new").innerHTML = pcard(p, "新しい選手");
     $("cmp-new").classList.toggle("better", better); $("cmp-old").classList.toggle("better", !better);
-    $("cmp-verdict").innerHTML = better ? "強い！ 自動で入れかえ！" : "いまの選手のほうが強いので、そのまま";
+    $("cmp-verdict").innerHTML = better ? `強い！ 自動で入れかえ！ <small>チーム力 +${p.ov - old.ov}</small>` : "いまの選手のほうが強いので、そのまま";
     $("cmp-verdict").className = "cmp-verdict " + (better ? "swap" : "keep");
     if (better) { R.players[pos] = p; SFX.good(); }
     R.tIdx++; RL.busy = false; RL.last = { pos, better };
@@ -588,102 +630,282 @@
   }
 
   /* ---------- 試合 ---------- */
-  function poisson(l) { let L = Math.exp(-l), k = 0, p = 1; do { k++; p *= Math.random(); } while (p > L); return k - 1; }
-  let MT = null;
+  // 大会チャレンジ: 算数 → ルーレット → 試合。勝ったら そのまま つぎの試合へ。負けたら(敗退)チャレンジ終了で、優勝した大会があれば「イエーイ!!」。
+  // つぎのチャレンジは 世田谷大会1回戦から(選手は そのまま)。
+  // 試合のなりゆきは、キックオフのときに決めた種(seed)から作る(とちゅうで閉じて開き直しても、同じ試合になる)。
+  const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  function poisson(l, rnd) { let L = Math.exp(-l), k = 0, p = 1; do { k++; p *= rnd(); } while (p > L); return k - 1; }
+  // きょうの調子(運しだい)。d は1人あたりの強さの ふえかた(合計では8倍)。合計が大きくても、調子しだいで負けることがある
+  const COND = [{ n: "絶不調", d: -6, w: 1 }, { n: "不調", d: -3, w: 2 }, { n: "ふつう", d: 0, w: 4 }, { n: "好調", d: 3, w: 2 }, { n: "絶好調", d: 6, w: 1 }];
+  const GOAL_K = 20;   // 大きいほど番くるわせが起きやすい(1人あたりの強さの差が +10 で2割、+20 で5% くらい負ける。+30 以上は まず負けない)
+  // あいての8人: その試合の強さ(pow)のまわりに ばらつかせる。1人は とびぬけた「注目選手」(GK 以外)
+  function oppTeam(pow) {
+    const ov = POS.map(() => clamp(Math.round(pow + (Math.random() + Math.random() + Math.random() - 1.5) * 9), 10, 99));
+    const ace = ri(0, POS.length - 2); ov[ace] = clamp(ov[ace] + ri(7, 13), 10, 99);
+    const shift = Math.round(pow - sumOf(ov) / ov.length);   // 平均を pow にそろえる
+    return { ov: ov.map(v => clamp(v + shift, 10, 99)), nm: POS.map(() => name()), ace };
+  }
+  function oppOf(R, i) { R.oppT = R.oppT || []; return R.oppT[i] || (R.oppT[i] = oppTeam(STAGES[i].pow)); }
+  // あいての選手の強さ(ポジションごと)と注目選手
+  function oppLine(OP) {
+    const chips = POS.map((p, i) => { const g = gradeOf(OP.ov[i]); return `<span class="opc${i === OP.ace ? " ace" : ""}" style="--g:${g[2]}"><i>${p.role}</i><b>${g[1]}</b>${OP.ov[i]}</span>`; }).join("");
+    const a = OP.ace, g = gradeOf(OP.ov[a]);
+    return `<div class="opp-title">あいての選手</div><div class="opp-chips">${chips}</div>` +
+      `<div class="opp-ace">注目選手: ${POS[a].role} <b>${esc(OP.nm[a])}</b> <span style="color:${g[2]}">${g[1]} ${OP.ov[a]}</span></div>`;
+  }
+  const condTag = c => `<span class="cond k${c}">${COND[c].n}${COND[c].d ? ` ${COND[c].d > 0 ? "+" : "−"}${Math.abs(COND[c].d) * POS.length}` : ""}</span>`;
+  let AUTO = 0;   // 勝ったあと、自動で つぎへ進むタイマー
   async function startMatch() {
-    const R = S.run, st = STAGES[R.stage], T = teamPower(R), O = st.pow;
-    R.tickets = []; R.tIdx = 0; save();
-    show("s-match");
-    $("m-tour").textContent = stageLabel(R.stage); $("m-me").textContent = R.name; $("m-op").textContent = R.opps[R.stage];
-    $("m-s1").textContent = "0"; $("m-s2").textContent = "0"; $("m-log").innerHTML = ""; $("m-end").classList.add("hidden"); $("m-pk").classList.add("hidden");
-    $("m-clock").textContent = "キックオフ";
-    const l1 = 1.35 * Math.exp((T - O) / 14), l2 = 1.35 * Math.exp((O - T) / 14);
-    const g1 = Math.min(poisson(l1), 9), g2 = Math.min(poisson(l2), 9), ev = [];
-    const scorer = () => { const c = POS.filter(p => p.role !== "GK").map(p => ({ p, w: (p.role === "FW" ? 5 : p.role === "MF" ? 2 : 0.5) * R.players[p.id].ov })); return R.players[c[pickW(c.map(x => x.w))].p.id]; };
-    // 前半15分・後半15分。1分あたりの待ちを短くして、テンポよく終わらせる(点の入りやすさは試合時間に関係なく同じ)
+    const R = S.run;
+    clearTimeout(AUTO);
+    if (!R.live) { R.live = true; R.from = R.stage; R.best0 = S.best; R.season = (R.season || 0) + 1; R.tickets = []; R.tIdx = 0; }   // チャレンジのはじまり
+    if (R.mseed == null) R.mseed = ri(1, 2147483646);
+    const st = STAGES[R.stage], OP = oppOf(R, R.stage), opp = R.opps[R.stage];
+    save();
+    const rnd = rng(R.mseed), rri = (a, b) => a + Math.floor(rnd() * (b - a + 1)), rpick = a => a[Math.floor(rnd() * a.length)];
+    const rpickW = w => { let u = rnd() * sumOf(w); for (let i = 0; i < w.length; i++) { u -= w[i]; if (u < 0) return i; } return w.length - 1; };
+    const meOv = POS.map(p => R.players[p.id].ov), Tsum = sumOf(meOv), Osum = sumOf(OP.ov);
+    const c1 = rpickW(COND.map(c => c.w)), c2 = rpickW(COND.map(c => c.w));
+    const d = (Tsum - Osum) / POS.length + COND[c1].d - COND[c2].d;   // 1人あたりの強さの差(調子こみ)
+    const g1 = Math.min(poisson(1.35 * Math.exp(d / GOAL_K), rnd), 9), g2 = Math.min(poisson(1.35 * Math.exp(-d / GOAL_K), rnd), 9), ev = [];
+    // 点を決める人(FW ほど、強いほど 決めやすい)
+    const wt = ovs => POS.map((p, i) => p.role === "GK" ? 0 : (p.role === "FW" ? 5 : p.role === "MF" ? 2 : 0.5) * ovs[i]);
+    const meW = wt(meOv), opW = wt(OP.ov);
+    const meWho = () => { const i = rpickW(meW); return { nm: R.players[POS[i].id].name, role: POS[i].role }; };
+    const opWho = () => { const i = rpickW(opW); return { nm: OP.nm[i], role: POS[i].role }; };
     const HALF = 15, FULL = HALF * 2, tm = m => (m <= HALF ? "前半" : "後半") + ((m - 1) % HALF + 1) + "分";
-    for (let i = 0; i < g1; i++) ev.push({ m: ri(1, FULL), me: true, who: scorer() });
-    for (let i = 0; i < g2; i++) ev.push({ m: ri(1, FULL), me: false });
-    for (let i = ri(1, 2); i > 0; i--) ev.push({ m: ri(2, FULL - 1), flavor: true });
+    for (let i = 0; i < g1; i++) ev.push({ m: rri(1, FULL), me: true, goal: true, who: meWho() });
+    for (let i = 0; i < g2; i++) ev.push({ m: rri(1, FULL), me: false, goal: true, who: opWho() });
+    // 入らなかったシュート(ハラハラの見せ場。けっかは変わらない)
+    for (let i = rri(1, 3); i > 0; i--) ev.push({ m: rri(2, FULL - 1), me: true, who: meWho(), how: rpick(["ポストに当たった!", "GKにとめられた!", "わずかに外れた!", "バーの上!"]) });
+    for (let i = rri(1, 3); i > 0; i--) ev.push({ m: rri(2, FULL - 1), me: false, who: opWho(), how: rpick([`ナイスセーブ! GK ${R.players.GK.name}`, `${R.players[rpick(["DF1", "DF2", "DF3"])].name} がブロック!`, "外れた! セーフ!", "ポストに当たった! セーフ!"]) });
     ev.sort((a, b) => a.m - b.m);
-    log(`<b>${esc(R.name)}</b>(${T}) 対 <b>${esc(R.opps[R.stage])}</b>(${O})`, "info");
+
+    show("s-match");
+    $("m-tour").textContent = stageLabel(R.stage); $("m-me").textContent = R.name; $("m-op").textContent = opp;
+    $("m-s1").textContent = "0"; $("m-s2").textContent = "0"; $("m-log").innerHTML = ""; $("m-end").classList.add("hidden"); $("m-pk").classList.add("hidden");
+    $("m-clock").textContent = "キックオフ"; $("m-ball").style.left = "50%";
+    const info = (a, b) => { $("m-me-info").innerHTML = `合計 <b>${Tsum}</b>${a == null ? "" : condTag(a)}`; $("m-op-info").innerHTML = `合計 <b>${Osum}</b>${b == null ? "" : condTag(b)}`; };
+    info();
+    log(`<b>${esc(R.name)}</b> 合計${Tsum} 対 <b>${esc(opp)}</b> 合計${Osum}`, "info");
+    const top = STAGES.findIndex(s => s.tour === st.tour) === R.stage;   // 大会のさいしょの試合は、大会の名前も
+    await bigText(`${top ? TOURS[st.tour].name + "<br>" : ""}${st.round}${st.final ? "!!" : ""}<br><small>vs ${esc(opp)}</small>`, st.final ? "red" : "gold", top ? 1300 : 900);
+    // きょうの調子を くじで見せる
+    $("m-clock").textContent = "きょうの調子は…?";
+    for (let i = 0; i < 7; i++) { info(ri(0, 4), ri(0, 4)); SFX.tick(); await sleep(70); }
+    info(c1, c2); SFX.stop(c1 >= c2);
+    if (c1 - c2 >= 2) log("きょうは こっちが のってる！", "info");
+    else if (c2 - c1 >= 2) log("あいては 調子がいい… 気をつけろ！", "pinch");
+    await sleep(500);
     SFX.whistle(); await sleep(350);
-    let s1 = 0, s2 = 0, k = 0;
+    let s1 = 0, s2 = 0, k = 0, led = false, trailed = false, late = false;
     for (let m = 1; m <= FULL; m++) {
       $("m-clock").textContent = tm(m);
       $("m-ball").style.left = clamp(50 + (s1 - s2) * 8 + ri(-30, 30), 6, 94) + "%";
-      while (k < ev.length && ev[k].m === m) {
-        const e = ev[k++];
-        if (e.flavor) { const f = pick([`ナイスセーブ！ GK ${R.players.GK.name}`, `${R.players[pick(["DF1", "DF2", "DF3"])].name} がボールをうばった！`, `${R.players[pick(["MF1", "MF2", "MF3"])].name} のスルーパス！`, `あいてのシュートはポストに当たった！`]); log(`${tm(m)} ${esc(f)}`, ""); await sleep(150); continue; }
-        if (e.me) { s1++; $("m-s1").textContent = s1; pulse("m-s1"); SFX.goal(); flash("gold"); confetti(50, false); log(`${tm(m)} ⚽ ゴール！ ${esc(e.who.name)}(${e.who.role})`, "goal"); await bigText("ゴーーール!!", "gold", 650); }
-        else { s2++; $("m-s2").textContent = s2; pulse("m-s2"); SFX.lost(); flash("dark"); log(`${tm(m)} 失点… ${esc(R.opps[R.stage])}`, "lost"); await sleep(450); }
+      // のこり5分で せっていたら、時計をゆっくりにして ドキドキさせる
+      if (m === FULL - 4 && Math.abs(s1 - s2) <= 1) {
+        late = true; SFX.heart();
+        await bigText(`のこり5分!<br><small>${s1 === s2 ? "どっちが決める!?" : s1 > s2 ? "にげきれるか!?" : "追いつけるか!?"}</small>`, "red", 1000);
       }
-      if (m === HALF) { log("ハーフタイム", "info"); SFX.whistle(); await sleep(300); }
-      await sleep(60);
+      while (k < ev.length && ev[k].m === m) {
+        const e = ev[k++], tense = Math.abs(s1 - s2) <= 1;
+        $("m-ball").style.left = (e.me ? 90 : 10) + "%";
+        const li = log(`${tm(m)} ${e.me ? "チャンス!" : "ピンチ! あいての"} ${esc(e.who.nm)} のシュート…`, e.me ? "chance" : "pinch");
+        if (tense) { SFX.roll(); await sleep(late ? 750 : 520); }
+        if (!e.goal) { li.innerHTML = `${tm(m)} ${e.me ? "おしい!" : "ふう…"} ${esc(e.how)}`; li.className = e.me ? "miss" : "save"; await sleep(tense ? 260 : 110); continue; }
+        if (e.me) {
+          const wasTie = s1 === s2; s1++; $("m-s1").textContent = s1; pulse("m-s1");
+          const rev = s1 > s2 && trailed, tie = s1 === s2, ahead = wasTie && m > FULL - 5;
+          if (s1 > s2) led = true;
+          if (rev) trailed = false;
+          SFX.goal(); flash(rev ? "rainbow" : "gold"); confetti(rev ? 90 : 50, rev);
+          const what = rev ? "逆転ゴール!!" : tie ? "同点ゴール!!" : ahead ? "勝ちこしゴール!!" : "ゴーーール!!";
+          li.innerHTML = `${tm(m)} ⚽ ${what} ${esc(e.who.nm)}(${e.who.role})`; li.className = "goal";
+          await bigText(what, rev ? "rainbow" : "gold", s1 - s2 >= 3 ? 420 : 650);
+        } else {
+          s2++; $("m-s2").textContent = s2; pulse("m-s2");
+          const rev = s2 > s1 && led, tie = s1 === s2;
+          if (s2 > s1) trailed = true;
+          if (rev) led = false;
+          SFX.lost(); flash("dark");
+          li.innerHTML = `${tm(m)} ${rev ? "逆転された…" : tie ? "追いつかれた…" : "失点…"} ${esc(e.who.nm)}(${esc(opp)})`; li.className = "lost";
+          if (rev || tie) { shake(false); await bigText(rev ? "逆転された…!" : "追いつかれた…!", "", 700); } else await sleep(450);
+        }
+      }
+      if (m === HALF) { log(`ハーフタイム ${s1}-${s2}`, "info"); SFX.whistle(); await sleep(300); }
+      if (late && m % 2 === 0) SFX.heart();
+      await sleep(late ? 130 : Math.abs(s1 - s2) >= 3 ? 40 : 60);
     }
     SFX.whistle(); $("m-clock").textContent = "試合終了";
     let win = s1 > s2, pkTxt = "";
-    if (s1 === s2) { await sleep(300); const pk = await penalty(T, O, R); win = pk.win; pkTxt = ` (PK ${pk.a}-${pk.b})`; }
+    if (s1 === s2) { await sleep(300); const pk = await penalty(R, OP, rnd); win = pk.win; pkTxt = ` (PK ${pk.a}-${pk.b})`; }
     await sleep(250);
     finishMatch(win, `${s1}-${s2}${pkTxt}`);
   }
-  function log(html, cls) { const li = document.createElement("li"); li.className = cls || ""; li.innerHTML = html; $("m-log").prepend(li); }
+  function log(html, cls) { const li = document.createElement("li"); li.className = cls || ""; li.innerHTML = html; $("m-log").prepend(li); return li; }
   function pulse(id) { const el = $(id); el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); }
-  async function penalty(T, O, R) {
+  // PK戦: こちらのFW 対 あいてのGK、あいてのFW 対 こちらのGK。4人目からは1本ずつ ためて見せる
+  async function penalty(R, OP, rnd) {
     log("同点！ PK戦だ！", "info"); await bigText("PK戦!!", "red", 600);
     const pk = $("m-pk"); pk.classList.remove("hidden");
-    const pA = clamp(0.72 + (R.players.FW.ov - O) / 250, 0.5, 0.92), pB = clamp(0.72 + (O - R.players.GK.ov) / 250, 0.5, 0.92);
+    const gi = POS.findIndex(p => p.role === "GK"), fi = POS.findIndex(p => p.role === "FW");
+    const pA = clamp(0.72 + (R.players.FW.ov - OP.ov[gi]) / 250, 0.5, 0.92), pB = clamp(0.72 + (OP.ov[fi] - R.players.GK.ov) / 250, 0.5, 0.92);
     const A = [], B = []; let a = 0, b = 0;
-    const draw = () => { pk.innerHTML = `<div>${A.map(x => x ? "○" : "×").join("")}</div><div>${B.map(x => x ? "○" : "×").join("")}</div>`; };
+    const draw = q => { pk.innerHTML = `<div>${A.map(x => x ? "○" : "×").join("")}${q === 0 ? "<i>?</i>" : ""}</div><div>${B.map(x => x ? "○" : "×").join("")}${q === 1 ? "<i>?</i>" : ""}</div>`; };
     for (let r = 0; r < 30; r++) {
-      const ka = Math.random() < pA; A.push(ka); if (ka) a++; draw(); ka ? SFX.good() : SFX.lost(); await sleep(280);
+      if (r === 5) await bigText("サドンデス!!", "red", 700);
+      const slow = r >= 3;
+      if (slow) { draw(0); SFX.roll(); await sleep(560); }
+      const ka = rnd() < pA; A.push(ka); if (ka) a++; draw(); ka ? SFX.good() : SFX.lost(); await sleep(slow ? 420 : 280);
       if (r < 5 && (a > b + (5 - r) || b > a + (4 - r))) break;
-      const kb = Math.random() < pB; B.push(kb); if (kb) b++; draw(); kb ? SFX.lost() : SFX.good(); await sleep(280);
+      if (slow) { draw(1); SFX.roll(); await sleep(560); }
+      const kb = rnd() < pB; B.push(kb); if (kb) b++; draw(); kb ? SFX.lost() : SFX.good(); await sleep(slow ? 420 : 280);
       if (r < 5 && (a > b + (4 - r) || b > a + (4 - r))) break;
       if (r >= 4 && a !== b) break;
     }
     return { win: a > b, a, b };
   }
   function finishMatch(win, score) {
-    const R = S.run, st = STAGES[R.stage], tour = TOURS[st.tour];
+    const R = S.run, st = STAGES[R.stage], tour = TOURS[st.tour], opp = R.opps[R.stage];
     $("m-end").classList.remove("hidden");
-    R.games = (R.games || 0) + 1;
+    R.games = (R.games || 0) + 1; R.mseed = null;
     if (win) {
-      R.stage++; R.lost = 0; S.best = Math.max(S.best, R.stage); save();
+      R.stage++; S.best = Math.max(S.best, R.stage);
+      if (st.final) S.titles[st.tour]++;
       SFX.fanfare(); confetti(st.final ? 220 : 90, st.final);
-      if (R.stage >= STAGES.length) {
-        $("m-end-head").innerHTML = `<span class="ok">日本一!!!</span>`; $("m-end-sub").textContent = `決勝 ${score}`;
-        $("btn-m-next").textContent = "表しょう式へ ▶"; $("btn-m-next").onclick = () => endRun(true);
-      } else if (st.final) {
-        $("m-end-head").innerHTML = `<span class="ok">${tour.name} 優勝!!</span>`; $("m-end-sub").textContent = `${score}　つぎは ${TOURS[st.tour + 1].name} だ！`;
-        $("btn-m-next").textContent = `${TOURS[st.tour + 1].name}へ ▶`; $("btn-m-next").onclick = hub;
-        bigText(`${tour.name}<br>優勝!!`, "rainbow", 1800);
+      if (R.stage >= STAGES.length) {   // 日本一！
+        S.champion = (S.champion || 0) + 1; endChallenge(true, score, opp);
+        $("m-end-head").innerHTML = `<span class="ok">日本一!!!</span>`; $("m-end-sub").textContent = `全国大会 決勝 ${score}`;
+        bigText("日本一!!!", "rainbow", 2000);
+        autoNext("表しょう式へ ▶", 5000, results);
       } else {
-        $("m-end-head").innerHTML = `<span class="ok">勝利！</span>`; $("m-end-sub").textContent = `${score}　${st.round} 突破！`;
-        $("btn-m-next").textContent = "つぎの試合へ ▶"; $("btn-m-next").onclick = hub;
+        const nx = STAGES[R.stage];
+        $("m-end-head").innerHTML = `<span class="ok">${st.final ? tour.name + " 優勝!!" : "勝利！"}</span>`;
+        $("m-end-sub").textContent = st.final ? `${score}　つぎは ${TOURS[nx.tour].name} だ！` : `${score}　${st.round} 突破！ つぎは ${nx.round}${nx.final ? "!!" : ""}`;
+        if (st.final) bigText(`${tour.name}<br>優勝!!`, "rainbow", 1800);
+        autoNext(st.final ? `${TOURS[nx.tour].name}へ ▶` : "つぎの試合へ ▶", st.final ? 4200 : 2600, startMatch);
       }
     } else {
       SFX.wrong();
-      // 負けても終わりにしない: 問題をといてガチャで強くなって、同じ試合にもう一度チャレンジ
-      R.lost = (R.lost || 0) + 1;
+      S.best = Math.max(S.best, R.stage);
+      endChallenge(false, score, opp);
       $("m-end-head").innerHTML = `<span class="ng">まけてしまった…</span>`;
-      $("m-end-sub").textContent = `${score}　問題をといてガチャで強くなって、もう一度チャレンジだ！`;
-      $("btn-m-next").textContent = "問題をといて再チャレンジ ▶"; $("btn-m-next").onclick = hub;
+      $("m-end-sub").textContent = `${score}　${stageLabel(R.last.lostAt)}で敗退`;
+      autoNext("けっかを見る ▶", 3200, results);
     }
-    $("btn-m-next").classList.remove("hidden");
     save();
   }
-  function endRun(champion) {
-    const R = S.run;
-    if (champion) S.champion = (S.champion || 0) + 1;
-    $("end-head").innerHTML = champion ? `<span class="ok">🏆 日本一 🏆</span>` : `<span class="ng">ゲームセット</span>`;
-    const rate = R.q ? Math.round(R.c / R.q * 100) : 0;
-    $("end-body").innerHTML = `<div class="end-rec">${champion ? "全国大会 優勝！ おめでとう！" : `${stageLabel(R.stage)} で敗退`}</div>
-      <div class="end-stats">今回の算数: <b>${R.c} / ${R.q}</b> 問正解(${rate}%)<br>チーム力: <b>${teamPower(R)}</b><br>試合: <b>${R.games || 0}試合</b>${R.games > STAGES.length ? `(負けても再チャレンジ ${R.games - STAGES.length}回)` : ""}<br>さいこう記録: <b>${bestLabel(S.best)}</b></div>`;
-    renderPitch($("end-team"), R);
-    S.run = null; save();
+  // 少し待って自動で つぎへ(ボタンを押せば すぐ)。ボタンの下の線が のびきったら進む
+  function autoNext(label, ms, fn) {
+    const b = $("btn-m-next"), t = Math.round(ms * (FAST ? 0.15 : 1));
+    clearTimeout(AUTO); b.textContent = label; b.classList.remove("hidden", "auto"); void b.offsetWidth;
+    b.style.setProperty("--t", t + "ms"); b.classList.add("auto");
+    let done = false; const go = () => { if (done) return; done = true; clearTimeout(AUTO); b.classList.remove("auto"); b.onclick = null; fn(); };
+    AUTO = setTimeout(go, t); b.onclick = go;
+  }
+  // チャレンジのおわり: けっかを とっておいて(イエーイの画面で見せる)、つぎのチャレンジは 世田谷大会1回戦から
+  function endChallenge(champion, score, opp) {
+    const R = S.run, b0 = R.best0 == null ? -1 : R.best0;
+    R.last = { from: R.from || 0, to: R.stage, champion, lostAt: champion ? -1 : R.stage, opp, score, season: R.season || 1,
+      record: R.stage > Math.max(b0, 0), titles: S.titles.slice(), seen: false };
+    R.live = false; R.stage = 0; R.from = 0; R.opps = drawOpps(); R.oppT = [];
+  }
+
+  /* ---------- 大会チャレンジのけっか(イエーイ!!) ---------- */
+  function results() {
+    clearTimeout(AUTO);
+    const R = S.run, L = R && R.last;
+    if (!L) { title(); return; }
+    L.seen = true; save();
+    const won = [0, 1, 2].filter(ti => L.from <= FINALS[ti] && FINALS[ti] < L.to), wins = L.to - L.from;
+    $("end-head").innerHTML = L.champion ? `<span class="ok">🏆 日本一 🏆</span>` : won.length ? `<span class="ok">やったね!!</span>` : `<span class="ng">チャレンジ終了</span>`;
+    const rec = L.champion ? "全国大会 優勝！ 日本一！ おめでとう！" : `${stageLabel(L.lostAt)}で敗退 <small>(${esc(L.opp)} に ${esc(L.score)})</small>`;
+    $("end-body").innerHTML = `<div class="end-season">チャレンジ ${L.season}回目 のけっか</div>
+      <div class="yy-row">${won.length ? won.map(ti => yeahCard(ti, L.titles[ti])).join("") : yeahCard(3)}</div>
+      <div class="end-rec">${rec}</div>
+      <div class="end-wins">${wins >= 2 ? `今回 <b>${wins}連勝</b>！` : wins === 1 ? "今回 <b>1勝</b>！" : "つぎは まず 1勝！"}${L.record ? ` <span class="new-rec">さいこう記録 こうしん！</span>` : ""}</div>
+      <div class="end-stats">チーム力(合計): <b>${teamSum(R)}</b><br>さいこう記録: <b>${bestLabel(S.best)}</b><br>これまでの優勝: 世田谷大会 <b>${S.titles[0]}回</b>・東京都大会 <b>${S.titles[1]}回</b>・日本一 <b>${S.titles[2]}回</b></div>
+      <div class="end-next">つぎのチャレンジは 世田谷大会1回戦から！ ${L.champion ? "もう一度 日本一をめざそう！" : "算数で強くなって、もっと先へ！"}</div>`;
+    $("btn-end-new").textContent = L.champion ? "もう一度 日本一をめざす ▶" : "算数で強くなって もう一度チャレンジ ▶";
     show("s-end");
-    if (champion) { confetti(300, true); SFX.fanfare(); }
+    if (won.length) setTimeout(() => { SFX.fanfare(); confetti(L.champion ? 300 : 100 + 50 * won.length, L.champion || won.includes(2)); }, 350);
+  }
+  function yeahCard(ti, n) {
+    if (ti === 3) return `<div class="yy-card t3">${yeahSvg(3)}<div class="yy-name">つぎは 勝つぞ!</div><div class="yy-cnt">算数で強くなって、もう一度！</div></div>`;
+    return `<div class="yy-card t${ti}">${yeahSvg(ti)}<div class="yy-name">${TOURS[ti].name} 優勝!!</div><div class="yy-cnt">${ti === 2 ? "日本一！ " : ""}${n}回目の優勝</div></div>`;
+  }
+  // イエーイ!!の絵(SVG)。ti: 0 世田谷(緑)/ 1 東京都(青)/ 2 全国(金)/ 3 負けたとき(ドンマイ)
+  const YY = [["#43d474", "#0e7a36"], ["#5b9dff", "#1740a8"], ["#ffd23f", "#ff6a00"], ["#3a4f86", "#141f45"]];
+  let yyN = 0;
+  function yeahSvg(ti) {
+    const id = "yy" + (++yyN), [c1, c2] = YY[ti], lose = ti === 3;
+    const P = a => `${(170 + 330 * Math.cos(a)).toFixed(1)} ${(140 + 330 * Math.sin(a)).toFixed(1)}`;
+    const rays = Array.from({ length: 12 }, (_, i) => `<path d="M170 140L${P(i * Math.PI / 6)}L${P(i * Math.PI / 6 + Math.PI / 12)}Z"/>`).join("");
+    const conf = lose ? "" : Array.from({ length: 18 }, (_, i) => `<rect x="${(i * 73 + 17) % 326 + 4}" y="${(i * 41 + 9) % 118 + 4}" width="${6 + i % 3 * 2}" height="4" rx="1" fill="${RAINBOW[i % RAINBOW.length]}" style="animation-delay:-${(i * 0.37 % 2.4).toFixed(2)}s"/>`).join("");
+    const kids = lose ? yyKid(170, 1.18, "fist", 1, "10", 0, true)
+      : yyKid(72, 0.95, "v", 0, "9", 0) + yyKid(268, 0.95, "fist", 2, "7", 0.3) + yyKid(170, 1.08, "hold", 1, "10", 0.15, false, yyCup(ti, id));
+    return `<svg viewBox="0 0 340 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${lose ? "ドンマイ" : "イエーイ"}">
+      <defs>
+        <linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
+        <linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6b0"/><stop offset=".45" stop-color="#ffc61a"/><stop offset="1" stop-color="#c98a00"/></linearGradient>
+        <clipPath id="${id}c"><rect width="340" height="250" rx="16"/></clipPath>
+      </defs>
+      <g clip-path="url(#${id}c)">
+        <rect width="340" height="250" fill="url(#${id}b)"/>
+        <g fill="#fff" opacity="${lose ? 0.06 : 0.17}">${rays}<animateTransform attributeName="transform" type="rotate" from="0 170 140" to="360 170 140" dur="24s" repeatCount="indefinite"/></g>
+        <rect y="234" width="340" height="16" fill="#2a9043"/><rect y="234" width="340" height="3" fill="#7fdc8e"/>
+        <g class="yy-conf">${conf}</g>
+        ${kids}
+        <text class="yy-txt" x="170" y="47" text-anchor="middle" font-size="${lose ? 40 : 46}" font-weight="900" fill="${lose ? "#ffd34d" : "#fff"}" stroke="#1b1b1b" stroke-width="7" stroke-linejoin="round" paint-order="stroke">${lose ? "ドンマイ!" : "イエーイ!!"}</text>
+      </g></svg>`;
+  }
+  // 子ども1人(足もとが x, 242)。pose: v(バンザイ)/ hold(トロフィーを持ち上げる)/ fist(ガッツポーズ)。sad: くやしい顔
+  function yyKid(x, s, pose, hair, num, delay, sad, extra) {
+    const SK = "#ffd9b8", JR = "#e8402e", D = "#2b1a10";
+    const ARM = {
+      v: [["M-14 -66Q-27 -84 -31 -107", -31, -110], ["M14 -66Q27 -84 31 -107", 31, -110]],
+      hold: [["M-14 -66Q-32 -96 -11 -115", -11, -118], ["M14 -66Q32 -96 11 -115", 11, -118]],
+      fist: [["M-14 -66Q-31 -70 -36 -87", -37, -90], ["M14 -66Q28 -86 30 -109", 30, -113]],
+    }[pose];
+    const arms = ARM.map(([d, hx, hy], i) => `<path d="${d}" stroke="${SK}" stroke-width="7.5" fill="none" stroke-linecap="round"/>` +
+      `<path d="${d}" stroke="${JR}" stroke-width="10.5" fill="none" stroke-linecap="round" stroke-dasharray="9 400"/>` +
+      `<circle cx="${hx}" cy="${hy}" r="${pose === "fist" && i === 1 ? 6.5 : 5.5}" fill="${SK}" stroke="${D}" stroke-width="1.2"/>`).join("");
+    const HAIR = ["M-19 -92Q-21 -113 0 -112Q21 -113 19 -92L15 -101L10 -95L5 -103L0 -96L-5 -103L-10 -95L-15 -101Z",
+      "M-20 -88Q-23 -115 0 -112Q23 -115 20 -88Q17 -102 0 -101Q-17 -102 -20 -88Z",
+      "M-19 -94Q-17 -114 3 -112Q22 -110 19 -91Q14 -105 -2 -101Q-13 -99 -19 -94Z"][hair];
+    const face = sad
+      ? `<circle cx="-7" cy="-90" r="2.8" fill="${D}"/><circle cx="7" cy="-90" r="2.8" fill="${D}"/><path d="M-13 -100L-3 -96M13 -100L3 -96" stroke="${D}" stroke-width="2.6" stroke-linecap="round"/>` +
+        `<path d="M-6 -80Q0 -84 6 -80" stroke="${D}" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M24 -106q4 6 0 9q-4 -3 0 -9z" fill="#8fd3ff"/>`
+      : `<path d="M-11 -90Q-7 -96 -3 -90M3 -90Q7 -96 11 -90" stroke="${D}" stroke-width="2.6" fill="none" stroke-linecap="round"/>` +
+        `<path d="M-8 -82Q0 -68 8 -82Z" fill="#d63a2a" stroke="${D}" stroke-width="1.4" stroke-linejoin="round"/><ellipse cx="0" cy="-75.5" rx="3.6" ry="2" fill="#ff9a9a"/>` +
+        `<circle cx="-13" cy="-83" r="3.6" fill="#ff8f8f" opacity=".6"/><circle cx="13" cy="-83" r="3.6" fill="#ff8f8f" opacity=".6"/>`;
+    return `<ellipse cx="${x}" cy="244" rx="${(20 * s).toFixed(1)}" ry="4.5" fill="rgba(0,0,0,.28)"/>
+      <g class="yy-kid" style="animation-delay:${delay}s"><g transform="translate(${x} 242) scale(${s})">
+        <path d="M-6 -27Q-14 -18 -10 -7M6 -27Q14 -18 10 -7" stroke="${SK}" stroke-width="7.5" fill="none" stroke-linecap="round"/>
+        <path d="M-12.2 -16Q-11.5 -11 -10 -7M12.2 -16Q11.5 -11 10 -7" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round"/>
+        <ellipse cx="-11" cy="-4" rx="8" ry="4.2" fill="#222"/><ellipse cx="11" cy="-4" rx="8" ry="4.2" fill="#222"/>
+        <path d="M-15 -40H15L16 -26Q9 -24 3 -26L0 -32L-3 -26Q-9 -24 -16 -26Z" fill="#fff" stroke="rgba(0,0,0,.18)"/>
+        <path d="M-16 -70Q0 -77 16 -70L18 -38Q0 -35 -18 -38Z" fill="${JR}"/>
+        <path d="M-6 -73L0 -66L6 -73" stroke="#fff" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
+        <text x="0" y="-45" font-size="15" font-weight="900" fill="#fff" text-anchor="middle">${num}</text>
+        ${extra || ""}${arms}
+        <circle cx="-18.5" cy="-88" r="4.5" fill="${SK}"/><circle cx="18.5" cy="-88" r="4.5" fill="${SK}"/>
+        <circle cx="0" cy="-90" r="19" fill="${SK}"/>
+        <path d="${HAIR}" fill="${D}"/>${face}
+      </g></g>`;
+  }
+  // トロフィー(大会が上になるほど大きい。全国は「日本一」)
+  function yyCup(ti, id) {
+    const s = ti === 2 ? 1.18 : ti === 1 ? 1.04 : 0.92;
+    return `<g transform="translate(0 -116) scale(${s})">
+      ${ti === 2 ? `<circle cx="0" cy="-30" r="34" fill="#fff" opacity=".35"><animate attributeName="r" values="30;40;30" dur="1.6s" repeatCount="indefinite"/></circle>` : ""}
+      <path d="M-20 -40Q-34 -40 -32 -28Q-30 -18 -16 -20M20 -40Q34 -40 32 -28Q30 -18 16 -20" stroke="#c98a00" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <path d="M-21 -46H21Q22 -18 0 -13Q-22 -18 -21 -46Z" fill="url(#${id}g)" stroke="#9a6a00" stroke-width="1.5"/>
+      <rect x="-23" y="-50" width="46" height="6" rx="3" fill="#ffe680" stroke="#9a6a00" stroke-width="1.2"/>
+      <path d="M-4 -14H4L6 -8H-6Z" fill="#c98a00"/><rect x="-15" y="-8" width="30" height="8" rx="2" fill="#8a5a00"/>
+      ${ti === 2 ? `<text x="0" y="-25" font-size="10" font-weight="900" fill="#7a4a00" text-anchor="middle">日本一</text>` : `<text x="0" y="-22" font-size="15" fill="#fff8d0" text-anchor="middle">★</text>`}
+      <path d="M-14 -41Q-15 -26 -7 -19" stroke="#fff" stroke-width="3" fill="none" opacity=".7" stroke-linecap="round"/>
+    </g>`;
   }
 
   /* ---------- あそびかた・きろく ---------- */
@@ -694,12 +916,13 @@
         <li>答えると<b>コイン</b>がもらえる。何色が出るかは<b>運しだい</b>！ でも、いっぱつ正解ほど・ジャンプほど、いい色が出やすい。色がいいほど、ルーレットで強い選手が出やすい！<br>${[1, 2, 3, 4, 5, 6].map(s => coin(s)).join(" ＜ ")}</li>
         <li>まちがえても、すぐには答えが出ない。<b>ヒント</b>が出るので、あと2回まで答えなおせる！ 3回まちがえても「運だめしコイン」がもらえる。</li>
         <li>3問全部いっぱつ正解なら <b>ボーナスコイン</b>(金や虹が出やすい)で ルーレット+1回！</li>
+        <li>いっぱつ正解で <b>スカウト力 +3</b>、ヒントを見て正解で +1。スカウト力が上がるほど、ルーレットで強い選手が来るようになる！ さいしょは弱い選手ばかりだけど、算数をがんばるほど だんだん強くなる。</li>
         <li>答えのあとに「<b>今日のワザ</b>」が出る。きろくの<b>ワザ図鑑</b>で、8つのワザ(考え方)をきたえよう。</li>
         <li><b>ドパルーレット</b>:いちばん弱い選手が自動でえらばれる(ほかの選手をタップしてかえてもOK)。強い選手が出たら<b>自動で入れかえ</b>、弱かったらそのまま。 予告ランプが<span style="color:#ff5252">赤</span>・<span style="color:#ffc400">金</span>・<span class="rainbow-txt">虹</span>なら期待大！<br>
           まわす前に<b>ボタンが光る</b>・<b>監督のカットイン</b>・<b>ステップアップ</b>・<b>もう一丁!</b>・<b>PK勝負</b>・画面がまっ暗になる<b>フリーズ</b>…が出たらチャンス！
           <span style="color:#ffc400">金色</span>が出たら A か S、<span class="rainbow-txt">虹色</span>が出たら S 確定！ <span style="color:#ff5252">赤</span>はハズレることもある。</li>
-        <li>8人制(GK1・DF3・MF3・FW1)、前半15分・後半15分。8人の総合の平均が「チーム力」。</li>
-        <li>世田谷大会 → 東京都大会 → 全国大会。負けても大丈夫！ 問題をといてガチャを引けば、<b>同じ試合に何度でも再チャレンジ</b>できる。</li>
+        <li>8人制(GK1・DF3・MF3・FW1)、前半15分・後半15分。8人の総合を たした数が「<b>チーム力</b>(合計)」。試合の前に、あいての選手の強さと合計も見られる。 合計が大きいほうが勝ちやすいけど、「<b>きょうの調子</b>」しだいで 負けることも…！ さいごまで ハラハラ！</li>
+        <li>算数をといてガチャを引いたら <b>大会チャレンジ</b>！ 世田谷大会 → 東京都大会 → 全国大会と、<b>勝つかぎり つぎの試合へどんどん進む</b>。負けたらチャレンジ終了。優勝した大会があれば「<b>イエーイ!!</b>」。 また算数で強くなって、世田谷大会1回戦から もう一度チャレンジ！(選手は そのまま)</li>
       </ol>
       <p class="note">問題は毎回ちがう数字で作られるので、答えをおぼえることはできません。ニガテなジャンルほど出やすくなります。</p>`;
     show("s-info");
@@ -709,7 +932,7 @@
       .sort((a, b) => (a.r < 0) - (b.r < 0) || a.r - b.r);
     const rate = S.total ? Math.round(S.correct / S.total * 100) : 0;
     $("info-body").innerHTML = `<h2>きろく</h2>
-      <div class="rec-top">さいこう記録: <b>${S.best >= 0 ? bestLabel(S.best) : "まだなし"}</b><br>日本一: <b>${S.champion || 0}回</b><br>算数: <b>${S.correct} / ${S.total}</b> 問正解(${rate}%)</div>
+      <div class="rec-top">さいこう記録: <b>${S.best >= 0 ? bestLabel(S.best) : "まだなし"}</b><br>優勝: 世田谷大会 <b>${S.titles[0]}回</b>・東京都大会 <b>${S.titles[1]}回</b>・日本一 <b>${S.titles[2]}回</b><br>算数: <b>${S.correct} / ${S.total}</b> 問正解(${rate}%)</div>
       <h3>ワザ図鑑(いっぱつ正解の回数)</h3>
       <div class="waza-list">${Q.WAZA.map(w => { const n = S.waza[w.name] || 0, st = n >= 15 ? 3 : n >= 5 ? 2 : n >= 1 ? 1 : 0;
         return `<div class="waza-card${n ? "" : " none"}"><div class="wz-name">${w.icon} ${w.name}</div><div class="wz-star">${"★".repeat(st)}${"☆".repeat(3 - st)} <b>${n}回</b></div><div class="wz-desc">${w.desc}</div></div>`; }).join("")}</div>
@@ -731,18 +954,18 @@
   $("btn-qnext").onclick = quizNext;
   $("btn-spin").onclick = spin;
   $("btn-to-match").onclick = startMatch;
-  $("btn-end-new").onclick = () => { $("team-name").value = S.teamName; newRun(); };
+  $("btn-end-new").onclick = () => { ac(); hub(); };   // 同じチームで、世田谷大会1回戦から もう一度
   $("btn-end-title").onclick = title;
   const sb = $("btn-sound"); sb.textContent = S.sound ? "🔊" : "🔇";
   sb.onclick = () => { S.sound = !S.sound; sb.textContent = S.sound ? "🔊" : "🔇"; save(); if (S.sound) SFX.good(); };
 
   title();
-  window.__dopa = { S: () => S, QZ: () => QZ, Q, rollPlayer, teamPower };   // 動作確認用
+  window.__dopa = { S: () => S, QZ: () => QZ, Q, rollPlayer, teamPower, teamSum };   // 動作確認用
   // 動作確認用(?demo のときだけ): 例 __dopa.force({ tier: 6, btn: "rainbow", plan: { freeze: true } })
   if (DEMO) window.__dopa.force = o => {
     FXF = o.plan || null; const tk = S.run && S.run.tickets[S.run.tIdx];
     if (tk && o.tier != null) { tk.tier = o.tier; tk.btn = o.btn || null; }
     if (RL && !RL.busy) roulRender();
   };
-  if (DEMO) window.__dopa.fx = { press: fxPress, cut: fxCut, steps: fxSteps, crowd: fxCrowd, pk: fxPK, unveil: fxUnveil, edge, shake, burst, plan: fxPlan, FXP, SET_W };
+  if (DEMO) window.__dopa.fx = { press: fxPress, cut: fxCut, steps: fxSteps, crowd: fxCrowd, pk: fxPK, unveil: fxUnveil, edge, shake, burst, plan: fxPlan, FXP, tierW };
 })();

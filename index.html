@@ -53,6 +53,7 @@
       <div class="vs-mark">VS</div>
       <div class="vs-team op"><div class="vs-label">あいて</div><div id="vs-op-name" class="vs-name"></div><div id="vs-op-power" class="vs-power"></div></div>
     </div>
+    <div id="hub-opp" class="hub-opp"></div>
     <div id="hub-pitch" class="pitch"></div>
     <div class="hub-btns">
       <button id="btn-quiz" class="btn big red">算数チャレンジ 3問 ▶</button>
@@ -99,7 +100,7 @@
   <!-- ドパルーレット -->
   <section id="s-roul" class="screen hidden">
     <header class="roul-head">
-      <div class="roul-title">ドパルーレット</div>
+      <div class="roul-title">ドパルーレット <small id="roul-scout" class="scout-lv"></small></div>
       <div id="roul-tickets" class="tickets"></div>
     </header>
     <div id="roul-msg" class="roul-msg"></div>
@@ -136,6 +137,7 @@
         <div class="board-score"><span id="m-s1">0</span><span class="dash">-</span><span id="m-s2">0</span></div>
         <div class="board-team" id="m-op"></div>
       </div>
+      <div class="board-sub"><div id="m-me-info" class="board-info"></div><div class="board-mid"></div><div id="m-op-info" class="board-info"></div></div>
       <div class="board-clock" id="m-clock">キックオフ</div>
       <div class="pk-row hidden" id="m-pk"></div>
     </div>
@@ -148,12 +150,11 @@
     </div>
   </section>
 
-  <!-- ゲームオーバー/優勝 -->
+  <!-- 大会チャレンジのけっか(イエーイ!!) -->
   <section id="s-end" class="screen hidden">
     <div id="end-head" class="end-head"></div>
     <div id="end-body" class="end-body"></div>
-    <div id="end-team" class="pitch small"></div>
-    <button id="btn-end-new" class="btn big red">新しいチームで挑戦</button>
+    <button id="btn-end-new" class="btn big red">もう一度チャレンジ ▶</button>
     <button id="btn-end-title" class="btn small ghost">タイトルへ</button>
   </section>
 
