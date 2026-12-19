@@ -402,12 +402,15 @@
     $("q-choices").innerHTML = q.choices.map((c, i) => `<button class="choice${q.rich ? " rich" : ""}" data-i="${i}"><span class="cn">${"①②③④⑤⑥"[i]}</span>${q.rich ? c : esc(c)}</button>`).join("");
     $("q-hint").innerHTML = ""; $("q-hint").classList.add("hidden");
     $("q-choices").querySelectorAll(".choice").forEach(b => b.addEventListener("click", () => answer(+b.dataset.i)));
-    $("btn-idk").disabled = false; $("btn-idk").classList.remove("hidden");
+    QZ.aim = false;   // ヒントボタンの「考え方ヒント」を見たか
+    $("btn-hint").disabled = false; $("btn-hint").classList.remove("hidden", "used");
+    $("btn-idk").disabled = false; $("btn-idk").classList.add("hidden");   // わからない は、ヒントを見たあとに出る
   }
   // 図が らんの はばより広いときは、はみ出さないように ちぢめて見せる(横スクロールさせない)
   function fitWide(box) {
     if (!box) return;
-    [...box.children].forEach(el => { el.style.zoom = ""; const w = el.scrollWidth, cw = box.clientWidth; if (cw > 0 && w > cw + 1) el.style.zoom = String(Math.max(0.6, (cw - 2) / w)); });
+    const cs = getComputedStyle(box), cw = box.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);   // 内がわの よはくを のぞいた はば
+    [...box.children].forEach(el => { el.style.zoom = ""; const w = el.scrollWidth; if (cw > 0 && w > cw + 1) el.style.zoom = String(Math.max(0.6, (cw - 2) / w)); });
   }
   // 横向きで 問題が長いとき(選択肢が らんの下に かくれるとき)は「↓ 下に つづきが あるよ」を出す
   function qMore() {
@@ -416,7 +419,7 @@
   }
   $("quiz-main").addEventListener("scroll", qMore, { passive: true });
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => qMore()); ["quiz-main", "quiz-card", "quiz-result"].forEach(id => ro.observe($(id))); }
-  addEventListener("resize", () => { if (!$("s-quiz").classList.contains("hidden")) { fitWide($("q-fig")); qMore(); } });
+  addEventListener("resize", () => { if (!$("s-quiz").classList.contains("hidden")) { fitWide($("q-fig")); fitWide($("q-hint").querySelector(".aim-fig")); fitWide($("qr-explain").querySelector(".qr-how")); qMore(); } });
   const HINT_MAX = 2;   // まちがえても、ヒントを見て あと2回まで答えなおせる
   // i = えらんだ選択肢(0〜5)。-1 は「わからない」(グレーコインで、こたえと とき方を見る)
   function answer(i) {
@@ -425,15 +428,13 @@
       QZ.miss++;
       const b = $("q-choices").querySelector(`.choice[data-i="${i}"]`); b.disabled = true; b.classList.add("wrong", "out");
       SFX.wrong();
-      $("q-hint").innerHTML = `<div class="hint-head">おしい！ ヒント${"①②"[QZ.miss - 1]}</div>` +
-        q.hints.slice(0, QZ.miss).map((t, k) => `<div class="hint-row"><b>${"①②"[k]}</b>${t}</div>`).join("") +
-        `<div class="hint-note">${QZ.miss < HINT_MAX ? "もう一回！" : "ラストチャンス！"}</div>`;
-      $("q-hint").classList.remove("hidden");
+      renderHint();
       $("q-hint").scrollIntoView({ behavior: "smooth", block: "nearest" });
       return;
     }
     const first = ok && QZ.miss === 0;   // いっぱつ正解だけを「正解」として記録する(わからない も まちがいとして数える)
     $("btn-idk").disabled = true; $("btn-idk").classList.add("hidden");
+    $("btn-hint").disabled = true; $("btn-hint").classList.add("hidden");
     $("q-choices").querySelectorAll(".choice").forEach((b, k) => { b.disabled = true; if (k === q.answer) b.classList.add("right"); else if (k === i) b.classList.add("wrong"); });
     const st = S.stats[q.genre] || (S.stats[q.genre] = { n: 0, c: 0 }); st.n++; if (first) st.c++;
     S.total++; if (first) S.correct++;
@@ -442,7 +443,7 @@
     if (first && q.waza) S.waza[q.waza.name] = (S.waza[q.waza.name] || 0) + 1;
     // コインの色は運しだい(いっぱつ正解ほど・むずかしい段ほど いい色が出やすい)。答える前に色は見せない。わからない は グレーコイン
     const set = idk ? 1 : rollCoin(COIN_W[QZ.lv][ok ? QZ.miss : 3]);
-    QZ.res.push({ ok: first, set, idk });
+    QZ.res.push({ ok: first, set, idk, aim: QZ.aim });
     save();
     idk ? SFX.tick() : ok ? SFX.correct() : SFX.wrong();
     if (ok) { flash(first && QZ.lv >= 3 ? "gold" : "white"); if (first && QZ.lv >= 3) confetti(QZ.lv === 4 ? 80 : 50, false); }
@@ -456,13 +457,35 @@
       const w = q.waza, tip = w ? `<div class="qr-tip waza-tip"><b>${w.icon} 今日のワザ「${w.name}」</b>${first ? `<span class="waza-up">ワザ図鑑 ${S.waza[w.name]}回目！</span>` : ""}<br>${q.tip}</div>`
         : q.tip ? `<div class="qr-tip"><b>💡コツ</b> ${q.tip}</div>` : "";
       $("qr-explain").innerHTML = `<div class="qr-ans">こたえ: <b>${q.rich ? q.choices[q.answer] : esc(q.choices[q.answer])}</b></div><div class="qr-how">${q.explain}</div>${tip}`;
-      fitWide($("qr-explain").querySelector(".qr-how") || $("qr-explain"));
       $("btn-qnext").textContent = QZ.i + 1 < QZ.n ? `つぎは ${STEP_NAME[QZ.lv + 1]} ▶` : QZ.res.some(r => r.set) ? "ドパルーレットへ ▶" : "つぎへ ▶";
       $("quiz-result").classList.remove("hidden");
+      fitWide($("qr-explain").querySelector(".qr-how") || $("qr-explain"));   // 見えてから はばを はかる(かくれていると はばが0)
       $("quiz-result").scrollIntoView({ behavior: "smooth", block: "nearest" });
     }, ok || idk ? 500 : 700);
   }
   $("btn-idk").onclick = () => { if (QZ && QZ.q && !$("btn-idk").disabled) answer(-1); };
+  // ヒントの箱: ヒントボタンの「考え方ヒント」(ここがポイント/レベルアップ・考え方・ときどき図)と、まちがえたときのヒント①②
+  function renderHint() {
+    const q = QZ.q, a = q.aim || [];
+    let h = "";
+    if (QZ.aim) h += `<div class="aim"><div class="hint-head">💡 ヒント</div>` +
+      `<div class="aim-row"><b>${QZ.lv === 1 ? "ここがポイント" : "ここがレベルアップ"}</b><span>${a[0] || ""}</span></div>` +
+      `<div class="aim-row"><b>考え方</b><span>${a[1] || ""}</span></div>${a[2] ? `<div class="aim-fig">${a[2]}</div>` : ""}</div>`;
+    if (QZ.miss) h += `<div class="miss"><div class="hint-head">おしい！ ヒント${"①②"[QZ.miss - 1]}</div>` +
+      q.hints.slice(0, QZ.miss).map((t, k) => `<div class="hint-row"><b>${"①②"[k]}</b>${t}</div>`).join("") +
+      `<div class="hint-note">${QZ.miss < HINT_MAX ? "もう一回！" : "ラストチャンス！"}</div></div>`;
+    $("q-hint").innerHTML = h; $("q-hint").classList.toggle("hidden", !h);
+    fitWide($("q-hint").querySelector(".aim-fig"));
+  }
+  // ヒントボタン: 答える前に いつでも押せる。コインも スカウト力も へらない。押すと となりに「わからない」が出る
+  $("btn-hint").onclick = () => {
+    if (!QZ || !QZ.q || $("btn-hint").disabled) return;
+    QZ.aim = true; SFX.glint();
+    $("btn-hint").disabled = true; $("btn-hint").classList.add("used");
+    $("btn-idk").classList.remove("hidden");
+    renderHint();
+    $("q-hint").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
   function quizNext() {
     QZ.i++;
     if (QZ.i < QZ.n) { nextQuestion(); return; }
@@ -1258,7 +1281,8 @@
         <li><b>算数チャレンジ</b>:1回に4問。4問とも<b>同じジャンル</b>で、<b>ホップ</b>(かんたん)→<b>ステップ</b>(ふつう)→<b>ジャンプ</b>(むずかしい)→<b>シュート</b>(入室テストのレベル)と 1問ずつ むずかしくなる。前の問題で つかんだ考え方を、つぎの問題で使おう！ 右の<b>けいさんノート</b>に指やペンで計算を書ける。</li>
         <li>答えると<b>コイン</b>がもらえる。何色が出るかは<b>運しだい</b>！ でも、いっぱつ正解ほど・むずかしい問題ほど、いい色が出やすい。色がいいほど、ルーレットで強い選手が出やすい！<br>${[1, 2, 3, 4, 5, 6].map(s => coin(s)).join(" ＜ ")}</li>
         <li>まちがえても、すぐには答えが出ない。<b>ヒント</b>が出るので、あと2回まで答えなおせる！ 3回まちがえても「運だめしコイン」がもらえる。</li>
-        <li>どうしても わからないときは「<b>わからない</b>」をおすと、こたえと とき方が見られる。コインは グレーになるけど、とき方を読んで つぎに いかそう！</li>
+        <li>こまったら「<b>💡 ヒント</b>」をおすと、考え方のヒントが出る。ヒントを見ても コインは へらないよ！</li>
+        <li>ヒントを見ても わからないときは、となりに出る「<b>わからない</b>」をおすと、こたえと とき方が見られる。コインは グレーになるけど、とき方を読んで つぎに いかそう！</li>
         <li>いっぱつ正解で <b>スカウト力 +3</b>、ヒントを見て正解で +1。スカウト力が上がるほど、ルーレットで強い選手が来るようになる！ さいしょは弱い選手ばかりだけど、算数をがんばるほど だんだん強くなる。</li>
         <li>答えのあとに「<b>今日のワザ</b>」が出る。きろくの<b>ワザ図鑑</b>で、8つのワザ(考え方)をきたえよう。</li>
         <li><b>ドパルーレット</b>:いちばん弱い選手が自動でえらばれる(ほかの選手をタップしてかえてもOK)。強い選手が出たら<b>自動で入れかえ</b>、弱かったらそのまま。 能力は5つ(シュート・ドリブル・パス・守備・フィジカル。GK はセーブ・はんのう・キック・パス・フィジカル)で、5つの平均が「総合」。 <b>PK勝負</b>・<b>フリーキック</b>は、決まれば A 以上！ 止められたら ざんねん…。 予告ランプが<span style="color:#ff5252">赤</span>・<span style="color:#ffc400">金</span>・<span class="rainbow-txt">虹</span>なら期待大！<br>

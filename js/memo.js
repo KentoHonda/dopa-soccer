@@ -5,13 +5,12 @@
   const cv = document.getElementById("memo-cv");
   if (!cv) return;
   const paper = cv.parentElement, ctx = cv.getContext("2d");
-  const COLOR = { pen: "#1d2b4f", red: "#e8402e" };
+  const COLOR = { pen: "#1d2b4f", red: "#e8402e", blue: "#1f6fe0" };   // えんぴつ・赤・青(けしゴムは なし。まちがえたら「もどす」)
   let strokes = [], cur = null, tool = "pen", activeId = null, penSeen = false;
 
   function style(s) {
-    ctx.globalCompositeOperation = s.tool === "eraser" ? "destination-out" : "source-over";
-    ctx.strokeStyle = COLOR[s.tool] || "#000";
-    ctx.lineWidth = s.tool === "eraser" ? 28 : 3.2;
+    ctx.strokeStyle = COLOR[s.tool] || COLOR.pen;
+    ctx.lineWidth = 3.2;
     ctx.lineCap = "round"; ctx.lineJoin = "round";
   }
   function drawStroke(s) {
@@ -66,7 +65,7 @@
   if (clearBtn) clearBtn.addEventListener("click", () => { strokes = []; redraw(); });
 
   window.Memo = {
-    // 新しい問題のたびに白紙にして、道具も「えんぴつ」にもどす(けしゴムのままだと書けないので)
+    // 新しい問題のたびに白紙にして、道具も「えんぴつ」にもどす
     clear() {
       strokes = []; cur = null; activeId = null; tool = "pen";
       toolBtns.forEach(x => x.classList.toggle("on", x.dataset.tool === "pen"));

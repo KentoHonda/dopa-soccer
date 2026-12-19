@@ -120,11 +120,18 @@ b { font-weight: 900; }
 .q-genre { background: #1d2b4f; color: #fff; padding: 3px 10px; border-radius: 99px; font-weight: 900; font-size: 16px; }
 .q-level { font-size: 17px; font-weight: 900; color: #f08018; } .q-level.lv2 { color: #e8402e; } .q-level.lv3 { color: #b23cff; } .q-level.lv4 { color: #0a8f5a; }
 /* わからない: 選択肢と はなして置く(まちがえて おさないように)。おすと こたえと とき方が出る */
-.idk-row { display: flex; justify-content: flex-end; margin-top: 14px; }
+.idk-row { display: flex; justify-content: flex-end; align-items: stretch; gap: 10px; margin-top: 14px; }   /* 右に ヒント、ヒントを見たら その左に わからない */
 .btn-idk { font: inherit; font-weight: 900; font-size: 18px; color: #4a5a86; background: #eef1f8; border: 2px dashed #9aa7c8; border-radius: 14px; padding: 8px 16px; cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; line-height: 1.3; }
 .btn-idk small { font-size: 13px; font-weight: 700; color: #6f7ca6; }
 .btn-idk:active { transform: translateY(2px); }
 .btn-idk:disabled { opacity: .5; cursor: default; }
+.btn-idk, .btn-hint { flex: 0 1 auto; min-width: 0; }
+.btn-hint { font: inherit; font-weight: 900; font-size: 18px; color: #8a4b00; background: #fff4c9; border: 2.5px solid #f0b400; border-radius: 14px; padding: 8px 16px; cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.3; box-shadow: 0 3px 0 #d9a000; }
+.btn-hint small { font-size: 13px; font-weight: 700; color: #a0661a; }
+.btn-hint:active { transform: translateY(2px); box-shadow: 0 1px 0 #d9a000; }
+.btn-hint.used { opacity: .5; box-shadow: none; cursor: default; transform: none; }
+.btn-idk small span, .btn-hint small span { display: inline-block; }   /* せまい画面では ことばの切れ目で 2行に */
+.btn-idk:not(.hidden) { animation: hintin .3s ease-out; }
 .qr-head .idk { color: #bfe3ff; font-size: 28px; }
 .coin-msg.idk { color: #bfe3ff; font-size: 19px; }
 .q-text { font-size: 22px; line-height: 1.8; font-weight: 700; }
@@ -492,6 +499,12 @@ table.rec td.num { text-align: right; font-family: var(--num); font-weight: 700;
 .hint-row { margin: 6px 0; font-size: 19px; line-height: 1.6; }
 .hint-row b { display: inline-block; margin-right: 6px; color: #c27000; }
 .hint-note { margin-top: 8px; font-weight: 800; font-size: 18px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+/* ヒントボタンの ヒント(ここがポイント/レベルアップ・考え方・ときどき図) */
+.aim-row { margin: 6px 0; font-size: 19px; line-height: 1.6; display: flex; gap: 8px; align-items: baseline; }
+.aim-row b { flex: none; padding: 0 8px; border-radius: 8px; background: #c27000; color: #fff; font-size: 14px; line-height: 1.9; }
+.aim-fig { margin-top: 8px; padding: 8px; border-radius: 10px; background: #fff; border: 1.5px solid #f0d27a; text-align: center; overflow: hidden; }
+.q-hint .aim + .miss { margin-top: 12px; padding-top: 10px; border-top: 2px dashed #f0c040; }
+@media (max-width: 560px) { .aim-row { display: block; } .aim-row b { display: inline-block; margin-right: 6px; } }   /* スマホは 見出しのうしろに 文を つづける */
 .choice.out { opacity: .5; }
 .choice.rich { padding: 8px 6px 8px 26px; display: flex; justify-content: center; align-items: center; }
 .choice.rich svg { width: 100%; max-width: 86px; height: auto; }

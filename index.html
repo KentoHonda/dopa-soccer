@@ -76,7 +76,10 @@
         <div id="q-fig" class="q-fig"></div>
         <div id="q-choices" class="choices"></div>
         <div id="q-hint" class="q-hint hidden"></div>
-        <div class="idk-row"><button id="btn-idk" class="btn-idk" type="button">わからない<small>こたえと とき方を見る(グレーコイン)</small></button></div>
+        <div class="idk-row">
+          <button id="btn-idk" class="btn-idk hidden" type="button">わからない<small><span>こたえと とき方を見る</span><span>(グレーコイン)</span></small></button>
+          <button id="btn-hint" class="btn-hint" type="button">💡 ヒント<small><span>コインは</span> <span>へらないよ</span></small></button>
+        </div>
       </div>
       <div id="quiz-result" class="qresult hidden">
         <div id="qr-head" class="qr-head"></div>
@@ -91,7 +94,7 @@
         <span class="memo-title">けいさんノート</span>
         <button class="mt on" data-tool="pen"><i style="background:#1d2b4f"></i>えんぴつ</button>
         <button class="mt" data-tool="red"><i style="background:#e8402e"></i>赤</button>
-        <button class="mt" data-tool="eraser">けしゴム</button>
+        <button class="mt" data-tool="blue"><i style="background:#1f6fe0"></i>青</button>
         <button class="mt" id="memo-undo">もどす</button>
         <button class="mt" id="memo-clear">ぜんぶけす</button>
       </div>
