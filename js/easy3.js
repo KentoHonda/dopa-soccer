@@ -1,0 +1,240 @@
+// やさしい問題 その3: 図形のなかま
+// (図形の数・まわりの長さ・円と球・つみ木・立体・サイコロ・展開図・紙おり・ぼうの数・図形の規則・ぬり分け)
+(function (global) {
+  "use strict";
+  const Q = global.Q, { ri, pick, shuffle, sum, build, buildStr, SV, iso, figBalls, figGrid, figMatch, DIE, dieT, DOTS, figDotSeq, NURI, nuriCount, fold, turnNet, figNet } = Q._h;
+  const { reg, withHints, nums, tbl } = Q._e;
+  const ord = a => a.slice().sort((x, y) => x - y);
+  const C2 = n => n * (n - 1) / 2;
+  const D16 = [1, 2, 3, 4, 5, 6];
+
+  /* ---------- 図形の数(大きさごとに数える) ---------- */
+  function figApex(n) {
+    const W = 240, H = 130, p = 10; let b = `<line x1="${p}" y1="${H - p}" x2="${W - p}" y2="${H - p}"/>`;
+    for (let i = 0; i < n; i++) b += `<line x1="${W / 2}" y1="${p}" x2="${(p + i * (W - 2 * p) / (n - 1)).toFixed(1)}" y2="${H - p}"/>`;
+    return SV(W, H, `<g stroke="#1d2b4f" stroke-width="2.2">${b}</g>`, 260);
+  }
+  reg("図形の数", [1, 2], (lv, kind) => {
+    const G = "図形の数", t = kind === "rect" ? 0 : kind === "tri" ? 1 : ri(0, lv === 1 ? 1 : 2);
+    if (t === 0) {
+      const n = lv === 1 ? ri(2, 3) : ri(4, 5), ans = n * (n + 1) / 2;
+      return withHints(build(G, lv, `下の図は、正方形が${n}こ、横一列にならんだ図です。<br>この図の中に、長方形(正方形もふくむ)は全部でいくつありますか。`, ans, [n, 2 * n, ans - 1, ans + 1, n * n], "こ",
+        `正方形いくつ分の大きさかで分けて数える。${nums(1, n).map(k => `${k}つ分: ${n - k + 1}こ`).join("、")}。${nums(1, n).reverse().join("＋")}＝<b>${ans}こ</b>。`, figGrid(1, n)),
+        `小さい正方形1つ分だけでなく、${nums(2, n).map(k => k + "つ分").join("・")}の長方形もあるよ。`, `大きさごとに分けて数えよう。正方形1つ分は${n}こ。`);
+    }
+    if (t === 1) {
+      const n = lv === 1 ? 3 : ri(4, 5), ans = C2(n);
+      return withHints(build(G, lv, `下の図のように、1つの点から${n}本の直線を引き、その下に横の直線を1本引きました。<br>この図の中に、三角形は全部でいくつありますか。`, ans, [n - 1, n, ans - 1, ans + 1, 2 * (n - 1)], "こ",
+        `いちばん小さい三角形いくつ分かで分けて数える。${nums(1, n - 1).map(k => `${k}つ分: ${n - k}こ`).join("、")}。${nums(1, n - 1).reverse().join("＋")}＝<b>${ans}こ</b>。`, figApex(n)),
+        `小さい三角形だけでなく、${nums(2, n - 1).map(k => k + "つ").join("・")}あわせた大きい三角形もあるよ。`, `大きさごとに分けて数えよう。いちばん小さい三角形は${n - 1}こ。`);
+    }
+    const [r, c] = pick([[2, 2], [2, 3]]), big = (r - 1) * (c - 1), ans = r * c + big;
+    return withHints(build(G, 2, `下の図のように、たて${r}列・横${c}列の正方形のマス目があります。<br>この図の中に、<b>正方形</b>は全部でいくつありますか。`, ans, [r * c, ans + 1, ans - 1, C2(r + 1) * C2(c + 1), r * c + 2 * big + 1], "こ",
+      `大きさごとに数える。小さい正方形(1×1)が${r * c}こ、2×2の正方形が${big}こ。${r * c}＋${big}＝<b>${ans}こ</b>。`, figGrid(r, c)),
+      "小さい正方形のほかに、4つあわせた大きい正方形もあるよ。", `2×2の正方形は、どこにいくつあるかな。`);
+  }, [[/三角形/, "tri"], [/長方形/, "rect"]]);
+
+  /* ---------- まわりの長さ ---------- */
+  function figGridShape(W, H, notch) {   // 1cm方眼の上の W×H の形。notch=[cw, ch] なら右上を切りとる
+    const s = 26, p = 12, X = i => p + i * s, Y = j => p + j * s, [cw, ch] = notch || [0, 0];
+    const pts = (notch ? [[0, 0], [W - cw, 0], [W - cw, ch], [W, ch], [W, H], [0, H]] : [[0, 0], [W, 0], [W, H], [0, H]]).map(([i, j]) => X(i) + "," + Y(j)).join(" ");
+    let g = `<polygon points="${pts}" fill="#e7f0ff"/>`;
+    for (let i = 0; i <= W; i++) g += `<line x1="${X(i)}" y1="${Y(0)}" x2="${X(i)}" y2="${Y(H)}" stroke="#c9d3ec" stroke-width="1"/>`;
+    for (let j = 0; j <= H; j++) g += `<line x1="${X(0)}" y1="${Y(j)}" x2="${X(W)}" y2="${Y(j)}" stroke="#c9d3ec" stroke-width="1"/>`;
+    g += `<polygon points="${pts}" fill="none" stroke="#1d2b4f" stroke-width="3"/><text x="${X(0.5)}" y="${Y(H) + 17}" font-size="12" font-weight="800" text-anchor="middle" fill="#c0392b">1cm</text>`;
+    return SV(X(W) + p, Y(H) + 24, g, Math.min((X(W) + p) * 1.3, 320));
+  }
+  function figSq2(a) {
+    const s = 70, p = 12;
+    return SV(2 * s + 2 * p, s + 2 * p + 16, `<rect x="${p}" y="${p}" width="${s}" height="${s}" fill="#e7f0ff" stroke="#1d2b4f" stroke-width="2.5"/><rect x="${p + s}" y="${p}" width="${s}" height="${s}" fill="#e7f0ff" stroke="#1d2b4f" stroke-width="2.5"/><text x="${p + s / 2}" y="${p + s + 16}" font-size="14" font-weight="800" text-anchor="middle" fill="#c0392b">${a}cm</text>`, 220);
+  }
+  reg("まわりの長さ", [1, 2], (lv, kind) => {
+    const G = "まわりの長さ";
+    if (lv === 1) {
+      let W, H; do { W = ri(2, 6); H = ri(1, 4); } while (W === H);
+      const ans = 2 * (W + H);
+      return withHints(build(G, 1, `1目もりが1cmの方眼に、長方形をかきました。<br>この長方形のまわりの長さは何cmですか。`, ans, [W * H, W + H, 2 * W + H, ans + 2, ans - 2], "cm",
+        `横が${W}cm、たてが${H}cm。まわりは 横・たて・横・たて で ${W}＋${H}＋${W}＋${H}＝<b>${ans}cm</b>。`, figGridShape(W, H)),
+        "まわりの線の上の目もりを、指でなぞりながら数えよう。", `横${W}cmが2本、たて${H}cmが2本。`);
+    }
+    if (kind === "row" || Math.random() < 0.5) {
+      const a = ri(3, 9), ans = 6 * a;
+      return withHints(build(G, 2, `1辺${a}cmの正方形を2まい、横にすきまなくならべて長方形を作りました。<br>この長方形のまわりの長さは何cmですか。`, ans, [8 * a, 4 * a, 7 * a, 3 * a, ans + a], "cm",
+        `できた長方形は、横が ${a}×2＝${2 * a}cm、たてが${a}cm。まわりは ${2 * a}＋${a}＋${2 * a}＋${a}＝<b>${ans}cm</b>。(正方形2まいのまわりをたした ${8 * a}cm だと、くっついた辺も数えてしまう)`, figSq2(a)),
+        "くっついたところの辺は、まわりに入るかな?", `長方形の横は${2 * a}cm、たては${a}cm。`);
+    }
+    const W = ri(4, 6), H = ri(3, 4), cw = ri(1, 2), ch = ri(1, H - 2), ans = 2 * (W + H);
+    return withHints(build(G, 2, `1目もりが1cmの方眼に、図のような形をかきました。<br>この形のまわりの長さは何cmですか。`, ans, [ans - 2, ans - 4, ans + 2, W * H - cw * ch, ans - 2 * ch], "cm",
+      `へこんだところの2本の辺を、外がわにずらすと、横${W}cm・たて${H}cmの長方形のまわりと同じ長さになる。${W}＋${H}＋${W}＋${H}＝<b>${ans}cm</b>。`, figGridShape(W, H, [cw, ch])),
+      "へこんだところの辺を、外がわにずらしてみよう。どんな形になる?", `大きな長方形(横${W}cm・たて${H}cm)のまわりと同じになるよ。`);
+  }, [[/横一列/, "row"]]);
+
+  /* ---------- 円と球(半径と直径) ---------- */
+  function figCircle(lab, kind) {
+    const R = 50, c = 62; let g = `<circle cx="${c}" cy="${c}" r="${R}" fill="#e7f0ff" stroke="#1d2b4f" stroke-width="2.5"/><circle cx="${c}" cy="${c}" r="3" fill="#1d2b4f"/>`;
+    g += kind === "r" ? `<line x1="${c}" y1="${c}" x2="${c + R}" y2="${c}" stroke="#c0392b" stroke-width="3"/><text x="${c + R / 2}" y="${c - 9}" font-size="14" font-weight="800" text-anchor="middle" fill="#c0392b">${lab}</text>`
+      : `<line x1="${c - R}" y1="${c}" x2="${c + R}" y2="${c}" stroke="#c0392b" stroke-width="3"/><text x="${c}" y="${c - 9}" font-size="14" font-weight="800" text-anchor="middle" fill="#c0392b">${lab}</text>`;
+    return SV(2 * c, 2 * c, g, 150);
+  }
+  reg("円と球", [1, 2], (lv, kind) => {
+    const G = "円と球";
+    if (lv === 1) {
+      if (kind === "rad" || Math.random() < 0.5) {   // ジャンプが「半径」なら、半径→直径をホップに
+        const r = ri(2, 9), ans = 2 * r;
+        return withHints(build(G, 1, `図の円の半径は${r}cmです。<br>この円の直径は何cmですか。`, ans, [r, r + 2, 3 * r, 4 * r, ans + 1], "cm",
+          `直径は、円の中心を通って、はしからはしまで引いた線。半径の2つ分なので ${r}×2＝<b>${ans}cm</b>。`, figCircle(`${r}cm`, "r")),
+          "直径は、半径いくつ分の長さかな。", "直径＝半径×2。");
+      }
+      const r = ri(2, 9), d = 2 * r;
+      return withHints(build(G, 1, `図の円の直径は${d}cmです。<br>この円の半径は何cmですか。`, r, [d, 2 * d, r + 1, r - 1, d + 2], "cm",
+        `半径は直径の半分。${d}÷2＝<b>${r}cm</b>。`, figCircle(`${d}cm`, "d")),
+        "半径は、中心から円のまわりまでの長さ。直径とくらべると?", "半径＝直径÷2。");
+    }
+    if (kind !== "rad" && Math.random() < 0.5) {
+      const d = ri(2, 8), n = ri(2, 4), ans = d * n;
+      return withHints(build(G, 2, `直径${d}cmのボールを、図のように箱の中に横一列に${n}こ、ぴったり入れました。<br>箱の横の長さ(内がわ)は何cmですか。`, ans, [d * (n - 1), d + n, d * n / 2, 2 * d * n, ans + d], "cm",
+        `箱の横の長さは、ボールの直径${n}こ分。${d}×${n}＝<b>${ans}cm</b>。`, figBalls(1, n) + `<div class="figcap">ボール1この直径は${d}cm</div>`),
+        "箱の横には、ボールの直径がいくつならんでいるかな。", `直径${d}cmが${n}こ分。`);
+    }
+    const r = ri(2, 6), ans = 4 * r;
+    return withHints(build(G, 2, `半径${r}cmのボールを、図のように箱の中に横一列に2こ、ぴったり入れました。<br>箱の横の長さ(内がわ)は何cmですか。`, ans, [2 * r, 3 * r, r + 2, 8 * r, ans + 2], "cm",
+      `ボール1この直径は ${r}×2＝${2 * r}cm。箱の横は直径2こ分なので ${2 * r}×2＝<b>${ans}cm</b>。`, figBalls(1, 2) + `<div class="figcap">ボール1この半径は${r}cm</div>`),
+      "まず、ボール1この直径を考えよう。", `直径は ${r}×2＝${2 * r}cm。それが2こ分。`);
+  }, [[/半径/, "rad"]]);
+
+  /* ---------- つみ木(だんごとに数える) ---------- */
+  const cubesOf = H => { const c = []; H.forEach((row, y) => row.forEach((h, x) => { for (let z = 0; z < h; z++) c.push({ x, y, z }); })); return c; };
+  const hiddenN = H => { let k = 0; H.forEach((row, y) => row.forEach((h, x) => { for (let z = 0; z < h; z++) if (z + 1 < h && (row[x + 1] || 0) > z && ((H[y + 1] || [])[x] || 0) > z) k++; })); return k; };
+  const layers = H => { const m = Math.max(...H.flat()), out = []; for (let z = 0; z < m; z++) out.push(H.flat().filter(h => h > z).length); return out; };
+  reg("つみ木", [1, 2], lv => {
+    const G = "つみ木";
+    for (;;) {
+      let H;
+      if (lv === 1) { const n = ri(3, 4); H = [nums(1, n).map(() => ri(1, 3)).sort((a, b) => b - a)]; if (H[0][0] < 2) continue; }   // 右ほどひくい(上の面がかくれない)
+      else {   // 手前・右ほどひくい(上の面が全部見える)。見えない積み木が1こ以上
+        const c = ri(2, 3), top = nums(1, c).map(() => ri(1, 3)).sort((a, b) => b - a), bot = [];
+        top.forEach((h, x) => bot.push(ri(1, Math.min(h, x ? bot[x - 1] : 3))));
+        H = [top, bot]; if (hiddenN(H) < 1 || sum(H.flat()) > 10) continue;
+      }
+      const ans = sum(H.flat()), L = layers(H), hid = hiddenN(H);
+      return withHints(build(G, lv, `同じ大きさの立方体の積み木を、図のように積みました。${lv === 2 ? "見えないところにも、積み木がつまっています(下に何もないところには積めません)。" : ""}<br>積み木は全部で何こありますか。`, ans,
+        [ans - hid || ans + 2, ans + 1, ans - 1, L[0], ans + 2], "こ",
+        `だんごとに数える。${L.map((v, i) => `${i + 1}だん目(下から): ${v}こ`).join("、")}。${L.join("＋")}＝<b>${ans}こ</b>。${hid ? `見えない積み木が${hid}こある。` : ""}`, iso(cubesOf(H), 30, 220)),
+        lv === 1 ? "1つのたてのならびごとに、何こ積んであるか数えよう。" : "いちばん下のだんに、何こならんでいるかな。見えないところも考えよう。",
+        "下から1だん目、2だん目…と、だんごとに数えてたそう。");
+    }
+  });
+
+  /* ---------- 立体(かけ算で数える) ---------- */
+  reg("立体", [1, 2], lv => {
+    const G = "立体";
+    if (lv === 1) {
+      const a = ri(2, 3), b = ri(2, 4), ans = a * b, H = nums(1, a).map(() => nums(1, b).map(() => 1));
+      return withHints(build(G, 1, `同じ大きさの立方体の積み木を、図のように1だんだけならべました。<br>積み木は全部で何こありますか。`, ans, [a + b, ans + 1, ans - 1, 2 * (a + b), ans + a], "こ",
+        `たてに${a}こ、横に${b}こならんでいる。${b}×${a}＝<b>${ans}こ</b>。(1こずつ数えなくても、かけ算で数えられる)`, iso(cubesOf(H), 30, 220)),
+        "たてに何こ、横に何こならんでいるかな。", `横${b}こが${a}列。かけ算で数えよう。`);
+    }
+    if (Math.random() < 0.5) {
+      const b = ri(2, 3), a = 2, ans = 2 * a * b, H = nums(1, a).map(() => nums(1, b).map(() => 2));
+      return withHints(build(G, 2, `同じ大きさの立方体の積み木を、図のように2だん積みました(見えないところにもつまっています)。<br>積み木は全部で何こありますか。`, ans, [a * b, a * b + 2, ans - 1, ans + a * b, a + b + 2], "こ",
+        `1だんに ${b}×${a}＝${a * b}こ。それが2だんなので ${a * b}×2＝<b>${ans}こ</b>。`, iso(cubesOf(H), 30, 220)),
+        "1だんに何こあるかを先に考えよう。", `1だんに${a * b}こ。それが何だん?`);
+    }
+    const n = ri(2, 3), ans = nums(1, n).reduce((s, k) => s + k * k, 0), H = nums(1, n).map((_, y) => nums(1, n).map((_, x) => n - Math.max(x, y)));
+    return withHints(build(G, 2, `同じ大きさの立方体の積み木を、図のように${n}だんのピラミッドの形に積みました(見えないところにもつまっています)。<br>積み木は全部で何こありますか。`, ans, [nums(1, n).reduce((s, k) => s + k, 0), n * n, ans - 1, ans + 1, n * n * n], "こ",
+      `だんごとに数える。上から ${nums(1, n).map(k => `${k}だん目: ${k}×${k}＝${k * k}こ`).join("、")}。${nums(1, n).map(k => k * k).join("＋")}＝<b>${ans}こ</b>。`, iso(cubesOf(H), 30, 220)),
+      "いちばん上のだんから、1だんずつ何こあるか考えよう。", "どのだんも、たてと横に同じ数ずつならんだ正方形の形だよ。");
+  });
+
+  /* ---------- サイコロ(向かい合う面の和は7) ---------- */
+  reg("サイコロ", [1, 2], lv => {
+    const G = "サイコロ", d = dieT(), fig = iso([{ x: 0, y: 0, z: 0, t: d, col: DIE }], 56, 150), note = "サイコロは、向かい合う面の目をたすと7になります。";
+    if (lv === 1) {
+      const ans = 7 - d[0];
+      return withHints(buildStr(G, 1, `${note}<br>図のサイコロで、ゆかについている面(下の面)の目はいくつですか。`, String(ans), D16.filter(v => v !== ans).map(String),
+        `下の面は、上の面(${d[0]})と向かい合っている。だから 7−${d[0]}＝<b>${ans}</b>。`, fig, ord),
+        "下の面と向かい合っているのは、どの面かな。", `上の面は${d[0]}。たして7になる数は?`);
+    }
+    const ans = 14 - d[0] - d[1];
+    return withHints(build(G, 2, `${note}<br>図のサイコロで、ゆかについている面(下)と、うしろの面の目をたすといくつですか。<br>(図の左がわに見える「${d[1]}」の面を、正面とします)`, ans, [d[0] + d[1], 7, ans + 1, ans - 1, 21 - sum(d)], "",
+      `下の面は上(${d[0]})の反対で 7−${d[0]}＝${7 - d[0]}。うしろの面は正面(${d[1]})の反対で 7−${d[1]}＝${7 - d[1]}。${7 - d[0]}＋${7 - d[1]}＝<b>${ans}</b>。`, fig),
+      "下の面は上の面の反対、うしろの面は正面の反対だよ。", `下は 7−${d[0]}、うしろは 7−${d[1]}。`);
+  });
+
+  /* ---------- 展開図(十字の形のサイコロ) ---------- */
+  const CROSS = [[1, 0], [0, 1], [1, 1], [2, 1], [3, 1], [1, 2]];   // 0と5が上下の出っぱり、1〜4がまっすぐな列
+  reg("展開図", [1, 2], lv => {
+    const G = "展開図", cells = turnNet(CROSS), face = fold(cells), pairs = shuffle([[1, 6], [2, 5], [3, 4]]).map(shuffle), val = f => pairs[f >> 1][f & 1];
+    const q = lv === 1 ? pick([1, 2, 3, 4]) : pick([0, 5]), o = face.indexOf(face[q] ^ 1), lab = cells.map(() => ""), ans = val(face[q]);
+    lab[q] = "?"; lab[o] = String(val(face[o]));
+    if (lv === 2) shuffle([1, 2, 3, 4]).slice(0, 2).forEach(i => lab[i] = String(val(face[i])));
+    const why = lv === 1 ? "まっすぐ4つならんだ面は、1つとばしの面どうしが向かい合う(組み立てると、1つ目と3つ目、2つ目と4つ目が向かい合う)。" : "まっすぐな列から、同じ面の上と下に出っぱった2つの面は、組み立てると上と下になって向かい合う。";
+    return withHints(buildStr(G, lv, `下の図は、サイコロの展開図です。サイコロは、向かい合う面の目をたすと7になります。<br>「?」の面に入る目はいくつですか。`, String(ans), D16.filter(v => v !== ans).map(String),
+      `${why}「?」と向かい合うのは ${lab[o]} の面(色をつけた面)なので、7−${lab[o]}＝<b>${ans}</b>。${figNet(cells, lab, [q, o])}`, figNet(cells, lab), ord),
+      lv === 1 ? "まっすぐ4つならんだ面で、「?」から1つとばした面をさがそう。" : "「?」の面は、組み立てるとどこに来るかな。もう1つの出っぱりとくらべよう。",
+      "「?」と向かい合う面の目がわかったら、7からひこう。");
+  });
+
+  /* ---------- 紙おり(重なった数だけあながあく) ---------- */
+  function figPaper(folds, holes, open) {
+    const S = 120, p = 12, w = open ? S : S / 2, h = open ? S : folds === 1 ? S : S / 2;
+    const mir = open ? holes.flatMap(([x, y]) => folds === 1 ? [[x, y], [S - x, y]] : [[x, y], [S - x, y], [x, S - y], [S - x, S - y]]) : holes;
+    let g = `<rect x="${p}" y="${p}" width="${w}" height="${h}" fill="#fff8e1" stroke="#1d2b4f" stroke-width="2.5"/>`;
+    const dash = (x1, y1, x2, y2) => `<line x1="${p + x1}" y1="${p + y1}" x2="${p + x2}" y2="${p + y2}" stroke="#c0392b" stroke-width="2.5" stroke-dasharray="6 4"/>`;
+    if (open) { g += dash(S / 2, 0, S / 2, S); if (folds === 2) g += dash(0, S / 2, S, S / 2); }
+    else { g += dash(w, 0, w, h) + `<text x="${p + w + 5}" y="${p + 14}" font-size="12" font-weight="800" fill="#c0392b">おり目</text>`; if (folds === 2) g += dash(0, h, w, h); }
+    mir.forEach(([x, y]) => g += `<circle cx="${p + x}" cy="${p + y}" r="6" fill="#1d2b4f"/>`);
+    return SV(p + w + (open ? p : 50), p + h + p, g, open ? 150 : 170);
+  }
+  reg("紙おり", [1, 2], lv => {
+    const G = "紙おり", k = lv === 1 ? ri(1, 3) : ri(1, 2), lim = lv === 1 ? [14, 46, 14, 106] : [14, 46, 14, 46], holes = [];
+    while (holes.length < k) { const pt = [ri(lim[0], lim[1]), ri(lim[2], lim[3])]; if (holes.every(([x, y]) => Math.hypot(x - pt[0], y - pt[1]) > 18)) holes.push(pt); }
+    const L = lv === 1 ? 2 : 4, ans = L * k;
+    return withHints(build(G, lv, `正方形の紙を、${lv === 1 ? "半分に1回" : "半分に2回(たてに半分、さらに横に半分)"}おりました(紙は${L}まいかさなっています)。<br>図の●のところに、あなを${k}つあけました。紙を広げると、あなは全部でいくつありますか。`, ans,
+      [k, k + 1, ans + 1, ans - 1, L * k * 2, L + k], "つ",
+      `紙は${L}まいかさなっているので、あな1つで${L}まいの紙にあながあく。${L}×${k}＝<b>${ans}つ</b>。広げると、おり目をはさんで同じ形にならぶ。${figPaper(lv, holes, true)}`, figPaper(lv, holes, false)),
+      "あなをあけたとき、紙は何まいかさなっていたかな。", `${L}まいかさなっているので、あな1つで${L}つあく。`);
+  });
+
+  /* ---------- ぼうの数(1つふえると3本ふえる) ---------- */
+  reg("ぼうの数", [1, 2], lv => {
+    const G = "ぼうの数";
+    if (lv === 1) {
+      const n = ri(2, 3), ans = 3 * n + 1;
+      return withHints(build(G, 1, `ぼうで、図のように正方形を横に${n}こつなげました。<br>ぼうは全部で何本ありますか。`, ans, [4 * n, 3 * n, 4 * n - 1, ans + 2, ans - 2], "本",
+        `横のぼうが ${n}×2＝${2 * n}本、たてのぼうが ${n}＋1＝${n + 1}本。${2 * n}＋${n + 1}＝<b>${ans}本</b>。(4×${n}＝${4 * n} だと、となりとくっついたぼうを2回数えている)`, figMatch(n, 1)),
+        "図のぼうに1本ずつしるしをつけながら数えよう。", "横のぼうと、たてのぼうに分けて数えるとかんたんだよ。");
+    }
+    const n = ri(4, 6), ans = 3 * n + 1;
+    return withHints(build(G, 2, `ぼうで、図のように正方形を横につなげてならべます。<br>正方形を${n}こつなげるには、ぼうは何本いりますか。`, ans, [4 * n, 3 * n, 4 * n - 1, ans + 3, ans - 3], "本",
+      `表を見ると、正方形が1こふえるごとに、ぼうは3本ずつふえる。1こで4本、そのあと3本ずつ${n - 1}回ふえるので 4＋3×${n - 1}＝<b>${ans}本</b>。`,
+      figMatch(3, 1) + tbl([["正方形", 1, 2, 3, "…", n], ["ぼう", "4本", "7本", "10本", "…", "?"]], { side: true })),
+      "表で、正方形が1こふえると、ぼうは何本ふえているかな。", "1こふえるごとに3本ふえる。");
+  });
+
+  /* ---------- 図形の規則(●のならび) ---------- */
+  reg("図形の規則", [1, 2], lv => {
+    const G = "図形の規則";
+    if (lv === 1) {
+      const key = pick(["L", "tri", "sq", "frame"]), P = DOTS[key], ans = P.c(4);
+      return withHints(build(G, 1, `図のように、●をきまりにしたがってならべていきます。<br><b>4番目</b>の図には、●が何こありますか。`, ans, [P.c(3), P.c(5), P.c(3) + 1, ans + 1, ans - 1], "こ",
+        `1番目・2番目・3番目の数は ${P.c(1)}こ・${P.c(2)}こ・${P.c(3)}こ。${P.how(4, ans)}`, figDotSeq(P.f, 3)),
+        "1番目→2番目→3番目で、●がどうふえているか見よう。", "4番目の図をノートにかいてみよう。");
+    }
+    const key = pick(["L", "plus", "frame"]), P = DOTS[key], N = ri(5, 7), ans = P.c(N);
+    return withHints(build(G, 2, `図のように、●をきまりにしたがってならべていきます。<br><b>${N}番目</b>の図には、●が何こありますか。`, ans, [P.c(N - 1), P.c(N + 1), P.step * N, ans + 1, ans - 1], "こ",
+      `表にすると ${P.c(1)}、${P.c(2)}、${P.c(3)}…と、${P.step}こずつふえている。${P.how(N, ans)}`,
+      figDotSeq(P.f, 3) + tbl([["番目", 1, 2, 3, "…", N], ["●の数", P.c(1), P.c(2), P.c(3), "…", "?"]], { side: true })),
+      "表で、1つ進むと●が何こふえているかな。", `1つ進むごとに${P.step}こずつふえる。${N}番目まで表をのばしてみよう。`);
+  });
+
+  /* ---------- ぬり分け(となりはちがう色) ---------- */
+  reg("ぬり分け", [1, 2], lv => {
+    const G = "ぬり分け", n = lv === 1 ? 2 : 3, c = pick([2, 3]), L = NURI.stripe(n), ans = nuriCount(L, c, false), names = ["赤", "青", "黄"].slice(0, c).join("・");
+    const how = n === 2 ? `アは${c}通り。イはアとちがう色なので${c - 1}通り。${c}×${c - 1}＝${ans}` : `アは${c}通り。イはアとちがう色なので${c - 1}通り。ウはイとちがう色なので${c - 1}通り(アと同じ色でもよい)。${c}×${c - 1}×${c - 1}＝${ans}`;
+    return withHints(build(G, lv, `図の${n}つの部分を、${names}の${c}色でぬり分けます。となり合う部分は、ちがう色にします。使わない色があってもかまいません。<br>ぬり方は全部で何通りありますか。`, ans,
+      [c ** n, c * (c - 1), ans + 2, ans - 1, c + n], "通り",
+      `左からじゅんに、何色えらべるかを考える。${how}。全部で <b>${ans}通り</b>。`, L.svg),
+      "アの色を1つ決めてから、イにぬれる色を考えよう。", n === 2 ? `アが赤なら、イは赤いがいの${c - 1}色。` : `ウは、イとちがえばアと同じ色でもいいよ。`);
+  });
+})(window);

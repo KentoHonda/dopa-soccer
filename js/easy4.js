@@ -1,0 +1,286 @@
+// やさしい問題 その4: 考えるなかま
+// (場合の数・推理・魔方陣・集合・数のならび・てんびん・道順・うそつき)
+// ホップ(かんたん) → ステップ(ふつう) → ジャンプ(questions.js の★1) が、同じ考え方でつながるように作る。
+(function (global) {
+  "use strict";
+  const Q = global.Q, { ri, pick, shuffle, build, buildStr, SV, chainHTML, gridHTML, figBal, roadCount } = Q._h;
+  const { reg, withHints, rep, nums, erow, tbl } = Q._e;
+  const perms = a => a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p]));
+  const tx = (x, y, t, o) => `<text x="${x}" y="${y}" font-size="${(o && o.sz) || 18}" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="${(o && o.col) || "#1d2b4f"}">${t}</text>`;
+
+  /* ---------- 場合の数(えだ分かれの図・かけ算) ---------- */
+  // えだ分かれの図。rows: [{ r: 左の字, c: 右の字のならび(null なら「?」1つ) }]
+  function figTree(rows, head) {
+    const lh = 28, x1 = 40, x2 = 132; let y = head ? 26 : 6, g = "";
+    if (head) g += tx(x1, 12, head[0], { sz: 12, col: "#5a6380" }) + tx(x2, 12, head[1], { sz: 12, col: "#5a6380" });
+    rows.forEach(({ r, c }) => {
+      const lf = c || ["?"], ym = y + (lf.length - 1) * lh / 2 + lh / 2;
+      g += tx(x1, ym, r);
+      lf.forEach((t, i) => {
+        const yy = y + i * lh + lh / 2;
+        g += `<line x1="${x1 + 13}" y1="${ym}" x2="${x2 - 15}" y2="${yy}" stroke="#5a6380" stroke-width="1.8"${c ? "" : ' stroke-dasharray="4 3"'}/>` + tx(x2, yy, t, { col: t === "?" ? "#c0392b" : "#1d2b4f" });
+      });
+      y += lf.length * lh + 6;
+    });
+    return SV(172, y + 2, g, 180);
+  }
+  // 名前を円のまわりにおいて、lines の2人を線でむすぶ
+  function figPairs(names, lines) {
+    const n = names.length, c = 80, R = 56, P = names.map((_, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / n + (n === 4 ? -Math.PI / 4 : 0); return [c + R * Math.cos(a), c + R * Math.sin(a)].map(v => +v.toFixed(1)); });
+    let g = lines.map(([i, j]) => `<line x1="${P[i][0]}" y1="${P[i][1]}" x2="${P[j][0]}" y2="${P[j][1]}" stroke="#c0392b" stroke-width="3"/>`).join("");
+    g += P.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="17" fill="#cfe0ff" stroke="#1d2b4f" stroke-width="2"/>` + tx(x, y, names[i])).join("");
+    return SV(160, 160, g, 170);
+  }
+  const HEAD10 = ["十のくらい", "一のくらい"];
+  reg("場合の数", [1, 2], (lv, kind) => {
+    const G = "場合の数";
+    if (lv === 1 && kind === "iin") {   // 「委員長と副委員長」のホップ: 3人で、えだ分かれの図のつづきを考える
+      const P = ["A", "B", "C"], HD = ["委員長", "ふく委員長"];
+      return withHints(build(G, 1, `A・B・Cの3人の中から、委員長と副委員長を1人ずつえらびます。<br>えらび方は全部で何通りありますか。<br>(図は、Aさんが委員長のときの「えだ分かれの図」です)`, 6, [3, 9, 2, 4, 5], "通り",
+        `Aさんが委員長のとき、副委員長は のこりの2人で2通り(B・C)。Bさんが委員長のときも、Cさんが委員長のときも2通りずつ。2＋2＋2＝<b>6通り</b>(3×2＝6)。${figTree(P.map(x => ({ r: x, c: P.filter(y => y !== x) })), HD)}`,
+        figTree(P.map((x, i) => ({ r: x, c: i ? null : P.filter(y => y !== x) })), HD)),
+        "Aさんが委員長のときは2通り。Bさんが委員長のとき、副委員長になれるのはだれ?", "委員長は3通り。そのどれにも、副委員長が2通りずつあるよ。");
+    }
+    if (lv === 1 && kind === "toban") {   // 「当番を2人」のホップ: 2人の組を線でむすんだ図の、線を数える
+      const n = pick([3, 4]), P = "ABCD".slice(0, n).split(""), all = [];
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) all.push([i, j]);
+      const ans = all.length;
+      return withHints(build(G, 1, `${P.join("・")}の${n}人の中から、そうじ当番を2人えらびます。<br>えらび方は全部で何通りありますか。<br>(図は、2人の組を全部、線でむすんだものです)`, ans, [n * (n - 1), n * n, ans + 1, ans - 1, ans + 2], "通り",
+        `2人の組は、図の線1本で1つ。線を数えると ${all.map(([i, j]) => P[i] + "と" + P[j]).join("、")} の <b>${ans}通り</b>。(「AとB」と「BとA」は同じ組なので、1回だけ数える)`, figPairs(P, all)),
+        "図の線を、1本ずつ数えてみよう。", "線1本が、2人の組1つ。全部で何本かな。");
+    }
+    if (lv === 1) {
+      if (kind === "card" || (!kind && Math.random() < 0.5)) {
+        const d = shuffle(nums(1, 9)).slice(0, 3).sort((a, b) => a - b), rest = x => d.filter(y => y !== x).map(String);
+        return withHints(build(G, 1, `${d.join("、")} の3まいのカードがあります。このうち2まいをならべて、2けたの整数を作ります。<br>整数は全部で何通りできますか。<br>(図は、十の位が${d[0]}のときの「えだ分かれの図」です)`, 6, [3, 9, 2, 4, 5], "通り",
+          `十の位が${d[0]}のとき、一の位は のこりの2まいで2通り(${rest(d[0]).map(y => d[0] + y).join("、")})。十の位が${d[1]}のときも、${d[2]}のときも2通りずつ。2＋2＋2＝<b>6通り</b>(3×2＝6)。${figTree(d.map(x => ({ r: String(x), c: rest(x) })), HEAD10)}`,
+          figTree(d.map((x, i) => ({ r: String(x), c: i ? null : rest(x) })), HEAD10)),
+          `十の位が${d[0]}のときは2通り。十の位が${d[1]}のときは、一の位に何が入る?`, "十の位は3通り。そのどれにも、一の位が2通りずつあるよ。");
+      }
+      const a = ri(2, 3), b = ri(2, 4), ans = a * b, SH = ["赤", "青", "黄"].slice(0, a), PA = ["ア", "イ", "ウ", "エ"].slice(0, b);
+      const fig = tbl([["", ...PA.map(p => `ズボン${p}`)], ...SH.map((s, i) => [`${s}のシャツ`, ...PA.map(() => i ? "" : "○")])], { head: true, side: true });
+      return withHints(build(G, 1, `シャツが${a}まい(${SH.join("・")})、ズボンが${b}本(${PA.join("・")})あります。シャツとズボンを1つずつえらんで着ます。<br>組み合わせは全部で何通りありますか。<br>(表の○は、${SH[0]}のシャツを着るときの組み合わせです)`, ans, [a + b, ans + 1, ans - 1, a, b], "通り",
+        `${SH[0]}のシャツのとき、ズボンは${b}通り。ほかのシャツのときも${b}通りずつ。${SH.map(() => b).join("＋")}＝<b>${ans}通り</b>(${b}×${a}＝${ans})。`, fig),
+        "表のあいているマスにも、○を書きこんでみよう。", `シャツ1まいにつき、ズボンは${b}通りずつあるよ。`);
+    }
+    const t = kind === "card" ? 0 : kind === "iin" ? 1 : kind === "toban" ? 2 : ri(0, 2), n = pick([4, 5]), P = "ABCDE".slice(0, n).split("");
+    if (t === 0) {
+      const d = shuffle(nums(1, 9)).slice(0, n).sort((a, b) => a - b), ans = n * (n - 1);
+      return withHints(build(G, 2, `${d.join("、")} の${n}まいのカードから2まいをならべて、2けたの整数を作ります。<br>整数は全部で何通りできますか。<br>(図は、十の位が${d[0]}のときです)`, ans, [n * n, ans / 2, n + (n - 1), ans - 1, 2 * n], "通り",
+        `十の位は${n}通り。そのどれにも、一の位は のこりの${n - 1}まいで${n - 1}通りずつ。${n}×${n - 1}＝<b>${ans}通り</b>。`,
+        figTree(d.map((x, i) => ({ r: String(x), c: i ? null : d.filter(y => y !== x).map(String) })), HEAD10)),
+        `図のつづきを考えよう。十の位が${d[1]}のとき、一の位は何通り?`, `十の位は${n}通り、一の位はそれぞれ${n - 1}通り。`);
+    }
+    if (t === 1) {
+      const ans = n * (n - 1);
+      return withHints(build(G, 2, `${P.join("・")}の${n}人の中から、委員長と副委員長を1人ずつえらびます。<br>えらび方は全部で何通りありますか。<br>(図は、${P[0]}さんが委員長のときです)`, ans, [n * n, ans / 2, n + (n - 1), ans - 1, 2 * n], "通り",
+        `委員長が${P[0]}さんのとき、副委員長は のこりの${n - 1}人で${n - 1}通り。委員長は${n}通りあるので ${n}×${n - 1}＝<b>${ans}通り</b>。(「${P[0]}さんが委員長で${P[1]}さんが副」と「${P[1]}さんが委員長で${P[0]}さんが副」は、べつのえらび方)`,
+        figTree(P.map((x, i) => ({ r: x, c: i ? null : P.filter(y => y !== x) })), ["委員長", "ふく委員長"])),
+        `${P[0]}さんが委員長のときは${n - 1}通り。${P[1]}さんが委員長のときは?`, `委員長は${n}通り。そのどれにも、副委員長が${n - 1}通りずつ。`);
+    }
+    const ans = n * (n - 1) / 2, allL = [];
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) allL.push([i, j]);
+    return withHints(build(G, 2, `${P.join("・")}の${n}人の中から、そうじ当番を2人えらびます。<br>えらび方は全部で何通りありますか。<br>(2人の組を線でむすぶと考えます。図の線は、${P[0]}さんと組むえらび方です)`, ans, [n * (n - 1), n * n, n, n - 1, ans + 1], "通り",
+      `${P[0]}さんと組むのは${n - 1}通り。${P[1]}さんと組むのは(${P[0]}さんとの組はもう数えたので)${n - 2}通り。…と数えると ${nums(1, n - 1).reverse().join("＋")}＝<b>${ans}通り</b>。線の数と同じになる。${figPairs(P, allL)}`, figPairs(P, allL.filter(([i]) => i === 0))),
+      `${P[0]}さんと組むえらび方は${n - 1}通り。つぎに${P[1]}さんと組むえらび方を考えよう(${P[0]}さんとの組は、もう数えたよ)。`, `「${P[0]}と${P[1]}」と「${P[1]}と${P[0]}」は同じ組。2人をむすぶ線が何本になるかを数えよう。`);
+  }, [[/カード/, "card"], [/委員長/, "iin"], [/当番/, "toban"]]);
+
+  /* ---------- 推理(順位の席をかいて入れる) ---------- */
+  reg("推理", [1, 2], lv => {
+    const G = "推理", P = ["A", "B", "C"], all = perms(P), lab = o => o.join("→");
+    const seats = o => tbl([["1位", "2位", "3位"], o || ["", "", ""]], { head: true });
+    for (;;) {
+      const T = pick(all), at = (o, x) => o.indexOf(x), rel = [];
+      for (const x of P) for (const y of P) if (x !== y) {
+        if (at(T, x) < at(T, y)) rel.push({ t: `${x}さんは${y}さんより先にゴールしました。`, f: o => at(o, x) < at(o, y) }, { t: `${y}さんは${x}さんより後にゴールしました。`, f: o => at(o, x) < at(o, y) });
+        if (at(T, x) === at(T, y) + 1) rel.push({ t: `${x}さんは${y}さんのすぐ後にゴールしました。`, f: o => at(o, x) === at(o, y) + 1, just: true });
+      }
+      let used, how, h2;
+      if (lv === 1) {
+        const k = pick([0, 2]), X = T[k], [Y, Z] = T.filter(v => v !== X);
+        const direct = { t: `${X}さんは${k ? "3位(さいご)" : "1位"}でした。`, f: o => at(o, X) === k };
+        used = shuffle([direct, pick(rel.filter(r => !r.just && r.t.includes(Y) && r.t.includes(Z)))]);
+        how = `まず、${X}さんを${k + 1}位の席に入れる。のこりの2つの席に、${Y}さん→${Z}さんの順に入れる。`;
+        h2 = `${X}さんは${k + 1}位。のこりの${Y}さんと${Z}さんは、どちらが先かな?`;
+      } else {
+        const neg = P.flatMap(x => [at(T, x) !== 0 ? { t: `${x}さんは1位ではありません。`, f: o => at(o, x) !== 0 } : null, at(T, x) !== 2 ? { t: `${x}さんは3位(さいご)ではありません。`, f: o => at(o, x) !== 2 } : null]).filter(Boolean);
+        const pool = [...rel, ...neg], pairs = [];
+        for (let i = 0; i < pool.length; i++) for (let j = i + 1; j < pool.length; j++)
+          if ((rel.includes(pool[i]) || rel.includes(pool[j])) && all.filter(o => pool[i].f(o) && pool[j].f(o)).length === 1) pairs.push([pool[i], pool[j]]);
+        if (!pairs.length) continue;
+        used = shuffle(pick(pairs));
+        how = "1位・2位・3位の席をかいて、ヒントに合うように入れていく。6通りのならび方のうち、2つのヒントの両方に合うのは1つだけ。";
+        h2 = used.some(u => u.just) ? "「すぐ後」は、すぐとなりの順位。「より先」「より後」は、間にだれかいてもいいよ。" : used.some(u => /ではありません/.test(u.t)) ? "「〜ではありません」のヒントは、その人が入れない席に×をつけよう。" : "「より先」のヒントをつなげて、3人の順番を考えよう。";
+      }
+      if (all.filter(o => used.every(u => u.f(o))).length !== 1) continue;
+      const score = o => used.filter(u => u.f(o)).length, wr = all.filter(o => lab(o) !== lab(T)).sort((p, q) => score(q) - score(p)).map(lab);
+      return withHints(buildStr(G, lv, `${P.join("・")}の3人がかけっこをしました(同じ順位の人はいません)。次のことがわかっています。<ul class="hints">${used.map(u => `<li>${u.t}</li>`).join("")}</ul>1位から順にならべると、どうなりますか。`, lab(T), wr,
+        `${how}${seats(T)}答えは <b>${lab(T)}</b>。`, seats(null)),
+        lv === 1 ? "まず、何位かがはっきりわかっている人を、表の席に入れよう。" : "1位・2位・3位の席に、ヒントを1つずつためしながら入れてみよう。", h2);
+    }
+  });
+
+  /* ---------- 魔方陣(1つだけ空いている列をさがす) ---------- */
+  const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+  const LNAME = ["いちばん上の横の列", "まん中の横の列", "いちばん下の横の列", "左のたての列", "まん中のたての列", "右のたての列", "ななめの列", "ななめの列"];
+  reg("魔方陣", [1, 2], lv => {
+    const G = "魔方陣", rot = x => [x[6], x[3], x[0], x[7], x[4], x[1], x[8], x[5], x[2]], flip = x => [x[2], x[1], x[0], x[5], x[4], x[3], x[8], x[7], x[6]];
+    let b = [2, 7, 6, 9, 5, 1, 4, 3, 8];
+    for (let i = ri(0, 3); i > 0; i--) b = rot(b);
+    if (Math.random() < 0.5) b = flip(b);
+    const sh = lv === 1 ? 0 : ri(0, 2), sq = b.map(v => v + sh), S = 3 * sq[4];   // かんたんは1〜9、ふつうは2〜10や3〜11も
+    for (;;) {
+      const q = ri(0, 8), o = lv === 2 ? pick(nums(0, 8).filter(i => i !== q)) : -1;
+      if (lv === 2 && !LINES.some(L => L.includes(q) && L.includes(o))) continue;   // 「?」と同じ列に、もう1つの空らんがある問題にする
+      const okL = nums(0, 7).filter(k => LINES[k].includes(q) && !LINES[k].includes(o)), k = pick(okL), oth = LINES[k].filter(i => i !== q), ans = sq[q];
+      const cells = [0, 1, 2].map(r => [0, 1, 2].map(c => { const i = r * 3 + c; return i === q ? "?" : i === o ? "" : String(sq[i]); }));
+      const done = [0, 1, 2].map(r => [0, 1, 2].map(c => String(sq[r * 3 + c])));
+      return withHints(build(G, lv, `たて・横・ななめに3つずつならんだ数をたすと、どれも<b>${S}</b>になるようにします。${lv === 2 ? "(空いているマスが2つあります)" : ""}<br>「?」に入る数は何ですか。`, ans,
+        [lv === 2 ? sq[o] : sq[(q + 1) % 9], S - sq[oth[0]], S - sq[oth[1]], ans + 1, ans - 1], "",
+        `${LNAME[k]}を見ると、${sq[oth[0]]}と${sq[oth[1]]}がわかっている。${S}−${sq[oth[0]]}−${sq[oth[1]]}＝<b>${ans}</b>。${lv === 2 ? "(もう1つの空らんがある列は、まだ使えない)" : ""}完成するとこうなる。${gridHTML(done, "mgrid small")}`, gridHTML(cells)),
+        lv === 1 ? "「?」と同じ列(たて・横・ななめ)を1つえらんで、その列の数を見よう。" : "「?」と同じ列で、ほかの2つの数がどちらもわかっている列をさがそう。空らんがある列は使えないよ。",
+        `${LNAME[k]}が使える。${S}から、わかっている2つの数をひこう。`);
+    }
+  });
+
+  /* ---------- 集合(図にかいて、2回数えないように) ---------- */
+  function figVenn(x, y, z, nA, nB) {   // x: 左だけ / y: 重なり / z: 右だけ("" ならかかない)
+    let g = `<circle cx="112" cy="84" r="62" fill="#2b6cff" fill-opacity=".1" stroke="#2b6cff" stroke-width="2.5"/><circle cx="188" cy="84" r="62" fill="#e8402e" fill-opacity=".1" stroke="#e8402e" stroke-width="2.5"/>`;
+    g += tx(78, 12, nA, { sz: 13, col: "#2b6cff" }) + tx(222, 12, nB, { sz: 13, col: "#c0392b" });
+    const v = (X, t) => t === "" ? "" : tx(X, 88, t, { sz: 18, col: t === "?" ? "#c0392b" : "#1d2b4f" });
+    g += v(84, x) + v(150, y) + v(216, z) + tx(150, 156, "まん中は りょうほう すきな人", { sz: 11, col: "#5a6380" });
+    return SV(300, 166, g, 300);
+  }
+  reg("集合", [1, 2], lv => {
+    const G = "集合", [A, B, nA, nB] = pick([["犬", "ねこ", "犬がすき", "ねこがすき"], ["サッカー", "野球", "サッカーがすき", "野球がすき"], ["りんご", "みかん", "りんごがすき", "みかんがすき"]]);
+    if (lv === 1) {
+      const x = ri(3, 12), y = ri(2, 6), z = ri(3, 12);
+      if (Math.random() < 0.5) {
+        return withHints(build(G, 1, `クラスで、${A}と${B}が好きかを聞いて、図にまとめました。(図の数は人数です)<br>${A}が好きな人は、全部で何人ですか。`, x + y, [x, x + y + z, y, x + z, y + z], "人",
+          `${A}が好きな人は、青い円の中の人。${A}だけが好きな${x}人と、両方とも好きな${y}人をたして ${x}＋${y}＝<b>${x + y}人</b>。`, figVenn(`${x}人`, `${y}人`, `${z}人`, nA, nB)),
+          `青い円(${A}が好き)の中には、数が2つあるね。`, `まん中の${y}人も、${A}が好きな人だよ。`);
+      }
+      return withHints(build(G, 1, `クラスで、${A}と${B}が好きかを聞いて、図にまとめました。(図の数は人数です)<br>${A}か${B}が好きな人(両方とも好きな人もふくめます)は、全部で何人ですか。`, x + y + z, [x + 2 * y + z, x + z, x + y, y + z, x + y + z + 1], "人",
+        `2つの円の中にいる人を数える。${x}＋${y}＋${z}＝<b>${x + y + z}人</b>。まん中の${y}人を2回たさないように。`, figVenn(`${x}人`, `${y}人`, `${z}人`, nA, nB)),
+        "2つの円の中にある数を、全部たそう。", `まん中の${y}人は1回だけ数えるよ。`);
+    }
+    const c = ri(2, 6), a = c + ri(3, 12), b = c + ri(3, 12);
+    if (Math.random() < 0.5) {
+      return withHints(build(G, 2, `クラスで聞くと、${A}が好きな人は${a}人、${B}が好きな人は${b}人、両方とも好きな人は${c}人でした。<br>${A}<b>だけ</b>が好きな人は何人ですか。`, a - c, [a, a + c, b - c, a + b - c, c], "人",
+        `${A}が好きな${a}人の中に、両方とも好きな${c}人が入っている。${a}−${c}＝<b>${a - c}人</b>。${figVenn(`${a - c}人`, `${c}人`, `${b - c}人`, nA, nB)}`, figVenn("?", `${c}人`, "", nA, nB)),
+        `図の青い円の中の人数が、${A}が好きな${a}人。`, `${a}人の中に、まん中の${c}人も入っているよ。`);
+    }
+    return withHints(build(G, 2, `クラスで聞くと、${A}が好きな人は${a}人、${B}が好きな人は${b}人、両方とも好きな人は${c}人でした。<br>${A}か${B}が好きな人(両方とも好きな人もふくめます)は、全部で何人ですか。`, a + b - c, [a + b, a + b + c, a + b - 2 * c, a - c, b + c], "人",
+      `${a}＋${b} だと、両方とも好きな${c}人を2回数えてしまう。${a}＋${b}−${c}＝<b>${a + b - c}人</b>。${figVenn(`${a - c}人`, `${c}人`, `${b - c}人`, nA, nB)}`, figVenn("", `${c}人`, "", nA, nB)),
+      `${a}＋${b} だと、まん中の${c}人はどうなる?`, `2回数えた${c}人を1回分ひこう。`);
+  });
+
+  /* ---------- 数のならび(ちがいを書く) ---------- */
+  const STEP2 = [
+    () => { const a = ri(1, 9), s = [a]; for (let k = 1; k < 6; k++) s.push(s[k - 1] + k); return { s, lab: nums(1, 5).map(k => "+" + k), h: "ちがいは +1、+2、+3 …と、1ずつ大きくなっている。" }; },
+    () => { const a = ri(1, 3), s = [a]; for (let k = 1; k < 6; k++) s.push(s[k - 1] * 2); return { s, lab: rep("×2", 5), h: "どれも、前の数の2倍になっている。" }; },
+    () => { const u = ri(4, 9), d = ri(1, u - 2), a = ri(d + 1, 12), s = [a]; for (let k = 1; k < 6; k++) s.push(k % 2 ? s[k - 1] + u : s[k - 1] - d); return { s, lab: nums(1, 5).map(k => k % 2 ? "+" + u : "−" + d), h: `+${u} と −${d} をくり返している。` }; },
+  ];
+  reg("数のならび", [1, 2], lv => {
+    const G = "数のならび";
+    let s, lab, h;
+    if (lv === 1) {
+      const d = pick([2, 3, 4, 5, 10]), down = Math.random() < 0.3, a = down ? ri(5 * d + 2, 5 * d + 20) : ri(1, 15);
+      s = nums(0, 5).map(i => down ? a - d * i : a + d * i); lab = rep((down ? "−" : "+") + d, 5); h = `どれも ${lab[0]} になっている。`;
+    } else ({ s, lab, h } = pick(STEP2)());
+    const show = lv === 1 ? 2 : 3, qi = Math.random() < 0.7 ? 5 : 4, ans = s[qi], a1 = s[qi - 1], a0 = s[qi - 2];
+    return withHints(build(G, lv, `数が、あるきまりでならんでいます。<br>「?」に入る数はいくつですか。<br>(矢じるしの上の小さい字は、となりの数への進み方です)`, ans,
+      [a1 + (a1 - a0), a1 * 2, a1 + 2 * (a1 - a0), ans + (a1 - a0), ans + 1, ans - 1], "",
+      `${h}${chainHTML(s, lab, -1)}答えは <b>${ans}</b>。`, chainHTML(s, lab.map((v, i) => i < show ? v : ""), qi)),
+      "矢じるしの上に書いてある進み方のつづきを、自分で書いてみよう。", lv === 1 ? `どこも ${lab[0]} ずつ。` : h);
+  });
+
+  /* ---------- てんびん(つりあう＝同じ重さ) ---------- */
+  reg("てんびん", [1, 2], lv => {
+    const G = "てんびん", [A, B] = shuffle(["🍎", "🍊", "🍌", "🍇", "🍓", "🍐"]), same = "(同じくだものは、どれも同じ重さです)";
+    if (lv === 1) {
+      const k = ri(2, 4), w = 5 * ri(2, 10), W = k * w;
+      if (Math.random() < 0.5)
+        return withHints(build(G, 1, `てんびんが図のようにつりあっています。${same}<br>${A}1個の重さは何gですか。`, w, [W, W - w, W * k, w + 5, w - 5], "g",
+          `つりあっているので、${A}${k}個で${W}g。${A}1個は ${W}÷${k}＝<b>${w}g</b>。`, figBal(rep(A, k), [W])),
+          `つりあっているとき、左と右は同じ重さ。${A}${k}個で何g?`, `${W}gを${k}こに同じように分けよう。`);
+      return withHints(build(G, 1, `てんびんが図のようにつりあっています。${same}<br>${A}${k}個の重さは何gですか。`, W, [w, w + k, W + w, W - w, 2 * W], "g",
+        `つりあっているので、${A}1個は${w}g。${k}個では ${w}×${k}＝<b>${W}g</b>。`, figBal([A], [w])),
+        `${A}1個の重さは何g?`, `${w}gが${k}こ分。`);
+    }
+    const b = ri(2, 4), u = 5 * ri(2, 8);
+    if (Math.random() < 0.5) {
+      const wA = b * u;
+      return withHints(build(G, 2, `てんびんが図のようにつりあっています。${A}1個の重さは${wA}gです。${same}<br>${B}1個の重さは何gですか。`, u, [wA, wA * b, u * 2, wA - u, wA + u], "g",
+        `つりあっているので、${B}${b}個の重さは${A}1個と同じ${wA}g。${B}1個は ${wA}÷${b}＝<b>${u}g</b>。`, figBal([A], rep(B, b))),
+        `右の${B}${b}個の重さは、左の${A}1個と同じだね。`, `${wA}gを${b}こに分けよう。`);
+    }
+    const wB = b * u;
+    return withHints(build(G, 2, `てんびんが図のようにつりあっています。${A}1個の重さは${u}gです。${same}<br>${B}1個の重さは何gですか。`, wB, [u, u + b, wB + u, wB - u, u * (b + 1)], "g",
+      `つりあっているので、${B}1個の重さは${A}${b}個と同じ。${u}×${b}＝<b>${wB}g</b>。`, figBal(rep(A, b), [B])),
+      `右の${B}1個の重さは、左の${A}${b}個と同じだね。`, `${A}${b}個で何g? ${u}×${b}。`);
+  });
+
+  /* ---------- 道順(かどに道順の数を書きこむ) ---------- */
+  function figRoad2(m, n, lab) {   // lab[i][j]: かどに書く字(null なら丸もかかない)
+    const s = 52, p = 30, W = m * s + 2 * p, H = n * s + 2 * p + 6, X = i => p + i * s, Y = j => p + (n - j) * s; let b = "", ex = "";
+    for (let j = 0; j <= n; j++) for (let i = 0; i < m; i++) b += `<line x1="${X(i)}" y1="${Y(j)}" x2="${X(i + 1)}" y2="${Y(j)}"/>`;
+    for (let i = 0; i <= m; i++) for (let j = 0; j < n; j++) b += `<line x1="${X(i)}" y1="${Y(j)}" x2="${X(i)}" y2="${Y(j + 1)}"/>`;
+    if (lab) for (let i = 0; i <= m; i++) for (let j = 0; j <= n; j++) {
+      const t = lab[i][j]; if (t === null) continue;
+      ex += `<circle cx="${X(i)}" cy="${Y(j)}" r="12" fill="#fff" stroke="#e08a00" stroke-width="1.5"/>` + (t === "" ? "" : tx(X(i), Y(j), t, { sz: 13, col: t === "?" ? "#c0392b" : "#b35a00" }));
+    }
+    ex += `<text x="${X(0) - 4}" y="${Y(0) + 32}" font-size="19" text-anchor="middle">🤖</text><text x="${X(m) + 4}" y="${Y(n) - 15}" font-size="18" text-anchor="middle">🏁</text>`;
+    return SV(W, H, `<g stroke="#1d2b4f" stroke-width="3" stroke-linecap="round">${b}</g>${ex}`, Math.min(W * 1.15, 340));
+  }
+  const routes = (m, n) => !m && !n ? [""] : [...(m ? routes(m - 1, n).map(r => r + "右") : []), ...(n ? routes(m, n - 1).map(r => r + "上") : [])];
+  reg("道順", [1, 2], lv => {
+    const G = "道順", rule = `ロボット🤖は、道にそって<b>右</b>か<b>上</b>にだけ進めます。<br>`;
+    if (lv === 1) {
+      const [m, n] = pick([[1, 1], [2, 1], [1, 2], [3, 1], [1, 3]]), N = roadCount(m, n), ans = N[m][n];
+      return withHints(build(G, 1, `${rule}🤖から🏁まで行く道順は、全部で何通りありますか。`, ans, [m + n, ans + 1, m * n + 2, 2 * ans, ans - 1], "通り",
+        `指で道をなぞって数える。${routes(m, n).map(r => r.split("").join("→")).join("、")} の <b>${ans}通り</b>。かどに「そこまで行く道順の数」を書くと、こうなる。${figRoad2(m, n, N.map(r => r.map(String)))}`, figRoad2(m, n, null)),
+        "指で道をなぞってみよう。右と上にしか進めないよ。", "どこで上に曲がるかで、道順が1つずつ決まるよ。");
+    }
+    const [m, n] = pick([[2, 2], [3, 2], [2, 3], [4, 2], [2, 4]]), N = roadCount(m, n), ans = N[m][n];
+    const lab = N.map((r, i) => r.map((v, j) => i === m && j === n ? "?" : !i || !j || (i === 1 && j === 1) ? String(v) : ""));
+    return withHints(build(G, 2, `${rule}かどの数は、🤖からそのかどまで行く道順の数です(書いていないかどもあります)。<br>🤖から🏁まで行く道順は、全部で何通りありますか。`, ans, [m * n, m + n, ans - 1, ans + 1, (m + 1) * (n + 1), 2 * ans], "通り",
+      `どのかども「左のかどの数＋下のかどの数」になる。左下から順に書きこんでいくと、🏁のかどは <b>${ans}通り</b>。${figRoad2(m, n, N.map(r => r.map(String)))}`, figRoad2(m, n, lab)),
+      "あいている丸に数を書きこもう。そのかどには、左からか下からしか来られないよ。", "どのかども「左のかどの数＋下のかどの数」。");
+  });
+
+  /* ---------- うそつき(もし〜なら、とためす) ---------- */
+  const BX = ["赤", "青", "黄"];
+  const mkSt = () => BX.map(sp => { const x = ri(0, 2), pos = Math.random() < 0.5; return { sp, t: `宝物は${BX[x]}の箱に${pos ? "あります" : "ありません"}。`, f: tr => (tr === x) === pos }; });
+  const say = st => `<ul class="hints">${st.map(s => `<li><b>${s.sp}の箱</b>「${s.t}」</li>`).join("")}</ul>`;
+  // もしも表。cols[t]: "show" なら○×を書く、"?" なら「?」、それ以外は空ける。cnt: いちばん下に「うその数」の行をつける
+  const ifTable = (st, cols, cnt, hit) => `<table class="ttab"><tr><th></th>${BX.map(b => `<th>${b}に<br>あるとき</th>`).join("")}</tr>${st.map(s => `<tr><td>${s.sp}の箱</td>${BX.map((_, t) =>
+    cols[t] === "show" ? `<td>${s.f(t) ? "○" : "×"}</td>` : cols[t] === "?" ? `<td class="q">?</td>` : "<td></td>").join("")}</tr>`).join("")}${cnt ? `<tr><td>うその数</td>${BX.map((_, t) => `<td${t === hit ? ' class="hit"' : ""}>${st.filter(s => !s.f(t)).length}</td>`).join("")}</tr>` : ""}</table>`;
+  const SETLAB = { 0: "どの箱もうそを言っていない", 1: "赤の箱だけ", 2: "青の箱だけ", 4: "黄の箱だけ", 3: "赤と青の箱", 5: "赤と黄の箱", 6: "青と黄の箱", 7: "3つの箱ぜんぶ" };
+  const SETORD = [0, 1, 2, 4, 3, 5, 6, 7], ORDLAB = SETORD.map(m => SETLAB[m]), bits = m => (m & 1) + (m >> 1 & 1) + (m >> 2 & 1);
+  reg("うそつき", [1, 2], lv => {
+    const G = "うそつき", intro = `宝物は ${BX.join("・")} の箱のどれか1つに入っています。それぞれの箱が言いました。`;
+    if (lv === 1) {
+      for (;;) {
+        const st = mkSt(), H = ri(0, 2), mask = st.reduce((m, s, i) => m | (s.f(H) ? 0 : 1 << i), 0);
+        if (bits(mask) === 0 || bits(mask) === 3) continue;   // うそは1つか2つ
+        const wr = shuffle(SETORD.filter(m => m !== mask)).sort((p, q) => bits(p ^ mask) - bits(q ^ mask)).slice(0, 5).map(m => SETLAB[m]);
+        return withHints(buildStr(G, 1, `${intro}${say(st)}<b>もし、宝物が${BX[H]}の箱に入っているとすると</b>、うそを言っているのはどの箱ですか。`, SETLAB[mask], wr,
+          `宝物が${BX[H]}の箱にあるとして、1つずつたしかめる。<br>${st.map(s => `${s.sp}の箱「${s.t}」→ ${s.f(H) ? "本当" : "<b>うそ</b>"}`).join("<br>")}<br>うそを言っているのは <b>${SETLAB[mask]}</b>。`,
+          erow(BX.map((_, i) => i === H ? "🎁" : "📦"), { lab: BX.map(b => b + "の箱"), hl: [H] }), a => a.sort((p, q) => ORDLAB.indexOf(p) - ORDLAB.indexOf(q))),
+          `「宝物は${BX[H]}の箱にある」と決めて、それぞれの箱の言葉が本当かうそかを1つずつ考えよう。`, `たとえば赤の箱の「${st[0].t}」は、宝物が${BX[H]}にあるとき、本当かな?`);
+      }
+    }
+    for (;;) {
+      const st = mkSt(), sols = [0, 1, 2].filter(t => st.filter(s => !s.f(t)).length === 1);
+      if (sols.length !== 1) continue;
+      const T = sols[0], liar = st.find(s => !s.f(T)).sp, ex = pick([0, 1, 2].filter(t => t !== T)), lab = (t, w) => `宝:${t}・うそ:${w}`, ans = lab(BX[T], liar);
+      const close = x => (x.startsWith(`宝:${BX[T]}・`) || x.endsWith(`:${liar}`)) ? 1 : 0;
+      const wr = shuffle(BX.flatMap(t => BX.map(w => lab(t, w))).filter(x => x !== ans)).sort((p, q) => close(q) - close(p));
+      return withHints(buildStr(G, 2, `${intro}${say(st)}このうち<b>1つだけがうそ</b>で、ほかの2つは本当のことを言っています。<br>宝物の箱と、うそを言った箱の組み合わせはどれですか。<br>(表は「もし宝物が○の箱にあったら」と考えて、本当なら○、うそなら×を書くものです。${BX[ex]}の列だけ書いてあります)`, ans, wr,
+        `表をうめると、こうなる。${ifTable(st, ["show", "show", "show"], true, T)}うそが1つだけになるのは、宝物が<b>${BX[T]}</b>にあるときだけ。うそを言ったのは <b>${liar}の箱</b>。`,
+        ifTable(st, BX.map((_, t) => t === ex ? "show" : "?"))),
+        `表の「?」を自分でうめよう。たとえば「${BX[(ex + 1) % 3]}にあるとき」、赤の箱の言葉は本当?`, "×(うそ)がちょうど1つになる列をさがそう。その列で×がついている箱が、うそを言った箱。");
+    }
+  });
+})(window);

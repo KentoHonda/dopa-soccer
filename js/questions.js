@@ -6,7 +6,7 @@
   const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const fmt = n => Number(n).toLocaleString("ja-JP");
+  const fmt = n => Math.abs(n) >= 10000 ? Number(n).toLocaleString("ja-JP") : String(n);   // 4けたまでは「4000」のようにカンマなし(教科書と同じ)
   const sum = a => a.reduce((s, v) => s + v, 0);
   const C2 = n => n * (n - 1) / 2;
 
@@ -392,7 +392,7 @@
   function zukeiKazu(lv) {
     const G = "図形の数";
     if (lv === 1 && Math.random() < 0.4) {
-      const n = ri(3, 7), ans = C2(n), W = 240, H = 130, p = 10; let b = `<line x1="${p}" y1="${H - p}" x2="${W - p}" y2="${H - p}"/>`;
+      const n = ri(5, 7), ans = C2(n), W = 240, H = 130, p = 10; let b = `<line x1="${p}" y1="${H - p}" x2="${W - p}" y2="${H - p}"/>`;
       for (let i = 0; i < n; i++) b += `<line x1="${W / 2}" y1="${p}" x2="${(p + i * (W - 2 * p) / (n - 1)).toFixed(1)}" y2="${H - p}"/>`;
       return build(G, 1, `下の図のように、1つの点から${n}本の直線を引き、その下に横の直線を1本引きました。<br>この図の中に、三角形は全部でいくつありますか。`,
         ans, [n - 1, n, C2(n - 1), (n - 1) * 2, ans + 1], "こ",
@@ -400,7 +400,7 @@
         SV(W, H, `<g stroke="#1d2b4f" stroke-width="2.2">${b}</g>`, 280));
     }
     if (lv === 1) {
-      const n = ri(4, 10), ans = n * (n + 1) / 2;
+      const n = ri(5, 10), ans = n * (n + 1) / 2;
       return build(G, 1, `下の図は、正方形が${n}個、横一列にならんだ図です。<br>この図の中に、長方形(正方形もふくむ)は全部でいくつありますか。`,
         ans, [n, n * (n + 1), n * (n - 1) / 2, 2 * n, ans + 1], "こ",
         `正方形1つ分:${n}こ、2つ分:${n - 1}こ、…、${n}つ分:1こ。${Array.from({ length: n }, (_, i) => n - i).join("＋")}＝<b>${ans}こ</b>。`, figGrid(1, n));
@@ -1710,16 +1710,37 @@
     { name: "場合を分けて試す", icon: "🧪", desc: "「もしも○なら?」と1つずつためす。", g: ["つるかめ算", "虫食い算", "うそつき", "記号入れ", "ぬり分け", "立体", "図形の数"] },
   ];
   const WAZA_OF = {}; WAZA.forEach(w => w.g.forEach(g => WAZA_OF[g] = w));
+  // ゲームのレベル: 1=かんたん・2=ふつう は easy.js のやさしい問題(図や絵つき)。3=むずかしい は、このファイルの★1の問題。
+  // (このファイルの★2・★3の問題は、今は出していない。もっと上のレベルを作るときに使える)
+  const EASY = {};   // easy.js が { ジャンル名: { levels: [1, 2], fn(level) } } を登録する
   const Q = {
     GENRES: Object.keys(GENRES),
-    TIPS, WAZA,
+    TIPS, WAZA, EASY,
     _t: { fold, VNETS, roadCount, nuriCount, NURI, DOTS, himoCuts },   // ブラウザでの検算用
-    make(genre, level) {
-      const q = GENRES[genre](level); q.tip = TIPS[genre] || ""; q.waza = WAZA_OF[genre] || null;
+    // easy.js で使う道具(図・選択肢)
+    _h: { ri, pick, shuffle, fmt, sum, gcd, build, buildStr, numChoices, SV, iso, figBalls, figBal, figRoad, roadCount, chainHTML, gridHTML,
+      NURI, nuriCount, DOTS, figDotSeq, svText, svRect, DIE, dieT, figMatch, figDots, figGrid, figCube, KANA5, fold, turnNet, figNet, figHimo, himoCuts },
+    genresFor(level) { return level < 3 ? Object.keys(EASY).filter(g => EASY[g].levels.includes(level)) : Object.keys(GENRES); },
+    // ジャンプ(★1)の問題が どの「型」かを見分ける。ホップ・ステップをこの型にそろえる(見分けられなければ null)
+    kindOf(genre, q) {
+      const K = EASY[genre] && EASY[genre].kinds; if (!K || !q) return null;
+      const p = q.html.replace(/<rt>[\s\S]*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
+      for (const [re, k] of K) if (re.test(p)) return k;
+      return null;
+    },
+    make(genre, level, kind) {
+      const easy = level < 3, E = EASY[genre];
+      if (easy && !(E && E.levels.includes(level))) throw new Error(`${genre} にはレベル${level}の問題がない`);
+      const q = easy ? E.fn(level, kind || null) : GENRES[genre](1);
+      q.level = level; q.tip = q.tip || TIPS[genre] || ""; q.waza = WAZA_OF[genre] || null;
       // まちがえたときのヒント(2だんかい)。問題に合わせたヒントがなければ、ワザとコツから作る
       if (!q.hints) q.hints = [q.waza ? `ワザ「${q.waza.name}」を使おう。${q.waza.desc}` : "問題文の数字に線を引いて、何を聞かれているかをたしかめよう。", q.tip || "式を1つずつ書いて、計算しなおしてみよう。"];
       let h = 5381; for (let i = 0; i < q.fig.length; i++) h = (h * 33 + q.fig.charCodeAt(i)) >>> 0;   // 図の形もふくめて「同じ問題」を見分ける
-      q.key = genre + "|" + q.html.replace(/<[^>]+>/g, "") + "|" + h.toString(36) + "|" + q.choices[q.answer]; return q;
+      q.key = genre + "|" + level + "|" + q.html.replace(/<[^>]+>/g, "") + "|" + h.toString(36) + "|" + q.choices[q.answer];
+      // むずかしい漢字にふりがな(ruby.js)。選択肢は画面に出すときにつける
+      const R = global.Ruby ? global.Ruby.apply : (s => s);
+      q.html = R(q.html); q.explain = R(q.explain); q.hints = q.hints.map(R); q.tip = R(q.tip);
+      return q;
     },
   };
   if (typeof module !== "undefined") module.exports = Q; else global.Q = Q;
