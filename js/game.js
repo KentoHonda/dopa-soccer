@@ -47,7 +47,15 @@
     { id: "DF1", role: "DF", x: 18, y: 66 }, { id: "DF2", role: "DF", x: 50, y: 69 }, { id: "DF3", role: "DF", x: 82, y: 66 },
     { id: "GK", role: "GK", x: 50, y: 89 },
   ];
-  const ABIL = { FW: ["シュート", "スピード", "ドリブル"], MF: ["パス", "ドリブル", "スタミナ"], DF: ["ディフェンス", "フィジカル", "スピード"], GK: ["セーブ", "はんのう", "キック"] };
+  // 能力は5つ(フィールドの選手はみな同じ。GK だけ GK 用)。総合 = 5つの平均。ルーレットのリールも5つ
+  const ABIL5 = ["シュート", "ドリブル", "パス", "守備", "フィジカル"];
+  const ABIL = { FW: ABIL5, MF: ABIL5, DF: ABIL5, GK: ["セーブ", "はんのう", "キック", "パス", "フィジカル"] };
+  const REELS = [0, 1, 2, 3, 4], LAST = REELS.length - 1;
+  // 守る位置らしさ(少しだけ): FW はシュート、MF はパス、DF は守備、GK はセーブ・はんのうが 高めに出やすい(5つの合計は 0)
+  const BIAS = { FW: [8, 4, 0, -8, -4], MF: [-2, 3, 7, -4, -4], DF: [-8, -4, 0, 8, 4], GK: [5, 5, 0, -6, -4] };
+  // 前の版(能力3つ)の名前(セーブの読みこみ用)
+  const OLD_ABIL = { FW: ["シュート", "スピード", "ドリブル"], MF: ["パス", "ドリブル", "スタミナ"], DF: ["ディフェンス", "フィジカル", "スピード"], GK: ["セーブ", "はんのう", "キック"] };
+  const OLD2NEW = { "ディフェンス": "守備", "スタミナ": "フィジカル" };
   const SEI = ["佐藤", "鈴木", "高橋", "田中", "伊藤", "渡辺", "山本", "中村", "小林", "加藤", "吉田", "山田", "松本", "井上", "木村", "清水", "斎藤", "山口", "池田", "橋本", "石川", "前田", "藤田", "岡田", "長谷川", "村上", "近藤", "坂本"];
   const MEI = ["陽翔", "蓮", "湊", "悠真", "大和", "颯太", "樹", "陸", "翔", "健太", "大翔", "蒼", "律", "朝陽", "悠人", "一輝", "拓海", "航", "颯", "晴", "奏太", "瑛太", "陽向", "結翔", "湊斗", "大雅"];
 
@@ -76,12 +84,22 @@
           const ovs = Object.values(v.run.players || {}).map(p => p.ov || 0), T = ovs.length ? ovs.reduce((x, y) => x + y, 0) / ovs.length : 0;
           v.run.scout = Math.max(0, 3 * (v.run.c || 0) + Math.round(0.6 * ((v.run.q || 0) - (v.run.c || 0))), Math.round((T - 12 - SCOUT.a) / SCOUT.b));
         }
+        if (v.run && v.run.players) Object.values(v.run.players).forEach(p => { if (p && p.abil && ABIL[p.role] && p.abil.length !== ABIL[p.role].length) p.abil = toFive(p); });
         const c = v.champion || 0; v.titles = v.titles || [Math.max(c, v.best > FINALS[0] ? 1 : 0), Math.max(c, v.best > FINALS[1] ? 1 : 0), c];
         return v;
       }
     } catch (e) { /* 初回 */ }
     // stats[ジャンル] = {n: 答えた数, c: いっぱつ正解の数} / waza[ワザ名] = そのワザの問題をいっぱつ正解した数
     return { run: null, stats: {}, best: -1, recent: [], recentGenres: [], teamName: "", total: 0, correct: 0, champion: 0, titles: [0, 0, 0], sound: true, waza: {} };
+  }
+  // 前の版の選手(能力3つ)を 5つにうつす。同じ名前の能力は そのまま、のこりは 総合(ov)が かわらないように うめる
+  function toFive(p) {
+    const names = ABIL[p.role], a = names.map(() => null);
+    (OLD_ABIL[p.role] || []).forEach((n, i) => { const j = names.indexOf(OLD2NEW[n] || n); if (j >= 0 && a[j] == null && p.abil[i] != null) a[j] = p.abil[i]; });
+    const miss = names.map((_, j) => j).filter(j => a[j] == null);
+    let rest = names.length * p.ov - a.reduce((x, v) => x + (v || 0), 0);
+    miss.forEach((j, k) => { const v = Math.round(rest / (miss.length - k)); a[j] = v; rest -= v; });
+    return a.every(v => v >= 1 && v <= 99) ? a : names.map(() => p.ov);
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 保存できなくても遊べる */ } }
 
@@ -193,18 +211,25 @@
   /* ---------- 選手 ---------- */
   const name = () => pick(SEI) + " " + pick(MEI);
   function makePlayer(role, abil) { const ov = Math.round(abil.reduce((a, b) => a + b, 0) / abil.length); return { name: name(), role, abil, ov }; }
-  function rookie(role) { return makePlayer(role, [ri(22, 40), ri(22, 40), ri(22, 40)]); }
-  // 3つの能力は ばらばらでよい(パスは強いけど シュートは弱い、など)。総合(3つの平均)は 当たり帯の中におさめる(見せ方の約束のため)
-  function spreadAbil(ov) {
-    for (let t = 0; t < 60; t++) {
-      const sp = ri(3, 22), a = [ov + ri(-sp, sp), ov + ri(-sp, sp)]; a.push(3 * ov - a[0] - a[1]);
+  function rookie(role) { return makePlayer(role, ABIL[role].map(() => ri(22, 40))); }
+  // 5つの能力は ばらばらでよい(パスは強いけど シュートは弱い、など。守る位置らしさも 少しだけ)。
+  // 総合(5つの平均)は ぴったり ov にして、当たり帯の中におさめる(見せ方の約束のため)
+  function spreadAbil(ov, role) {
+    // 99 に近いほど ばらつきを小さく(上が 99 までしかないので)。room: 0(99)〜1(85 以下)
+    const room = Math.min(1, (99 - ov) / 14), bias = (BIAS[role] || ABIL5.map(() => 0)).map(x => Math.round(x * room)), n = bias.length;
+    const spMax = Math.max(1, Math.round(20 * room));
+    for (let t = 0; t < 80; t++) {
+      const sp = ri(Math.min(3, spMax), spMax), a = bias.map(x => ov + x + ri(-sp, sp));
+      const d = n * ov - a.reduce((x, y) => x + y, 0), q = Math.floor(d / n);
+      for (let j = 0; j < n; j++) a[j] += q;
+      for (let r = d - q * n, used = new Set(); r > 0;) { const j = ri(0, n - 1); if (!used.has(j)) { used.add(j); a[j]++; r--; } }
       if (a.every(v => v >= 5 && v <= 99)) return a;
     }
-    return [ov, ov, ov];
+    return bias.map(() => ov);
   }
   function rollPlayer(role, setting, tierIn) {   // tierIn: 先に決めておいた当たり帯(ボタンが光る見せ方のため)
     const tier = tierIn != null ? tierIn : pickW(tierW(setting, S.run ? S.run.scout : 0)), [lo, hi] = TIERS[tier];
-    const p = makePlayer(role, spreadAbil(ri(lo, hi))); p.tier = tier; p.setting = setting; return p;
+    const p = makePlayer(role, spreadAbil(ri(lo, hi), role)); p.tier = tier; p.setting = setting; return p;
   }
   function teamPower(run) { const v = POS.map(p => run.players[p.id].ov); return Math.round(v.reduce((a, b) => a + b, 0) / v.length * 10) / 10; }
   const sumOf = a => a.reduce((x, y) => x + y, 0);
@@ -241,6 +266,14 @@
     $("title-best").innerHTML = S.best >= 0 ? `さいこう記録: <b>${bestLabel(S.best)}</b>${S.champion ? ` / 日本一 ${S.champion}回` : ""}` : "";
     show("s-title");
   }
+  // 試合前の見出しに出す さいこう記録(w: いちばん先まで進んだ試合)
+  function bestHead(w) {
+    if (w >= STAGES.length) return "日本一!!";
+    if (w === FINALS[1] + 1) return "東京都大会 優勝!";
+    if (w === FINALS[0] + 1) return "世田谷大会 優勝!";
+    if (w === 0) return "めざせ 1勝!";
+    return `${stageLabel(w)} <small>進出</small>`;
+  }
   function bestLabel(w) { return w >= STAGES.length ? "全国大会 優勝(日本一)" : w === 0 ? `${stageLabel(0)} 敗退` : `${stageLabel(w)} 進出`; }
   // 大会ごとの あいてのチームを くじで決める(チャレンジのたびに かわる)
   function drawOpps() { const opps = []; TOURS.forEach(t => { const pool = t.teams.slice().sort(() => Math.random() - 0.5); t.rounds.forEach((_, i) => opps.push(pool[i])); }); return opps; }
@@ -257,15 +290,24 @@
   function hub() {
     const R = S.run;
     if (R.last && !R.last.seen) { results(); return; }   // チャレンジのけっか(イエーイ)を見ないまま閉じていたら、先に見せる
-    const st = STAGES[R.stage], n = R.live ? R.season : (R.season || 0) + 1;
-    $("hub-tour").textContent = TOURS[st.tour].name; $("hub-tour").className = "tour-name t" + st.tour;
-    $("hub-round").innerHTML = st.round + (st.final ? "!!" : "") + (n > 1 ? ` <small class="retry">チャレンジ ${n}回目</small>` : "");
+    const st = STAGES[R.stage], n = R.live ? R.season : (R.season || 0) + 1, chal = n > 1 ? ` <small class="retry">チャレンジ ${n}回目</small>` : "";
+    // チャレンジは いつも世田谷大会1回戦からなので、チャレンジの前は 見出しに さいこう記録を出す(点は さいこう記録まで ぬる)。
+    // 勝ちつづけている とちゅう(つぎの試合へ)は、いまの試合を出す
+    const showBest = !R.live && (S.best > 0 || (R.season || 0) > 0), mark = showBest ? Math.min(S.best, STAGES.length) : R.stage;
+    if (showBest) {
+      $("hub-tour").textContent = "さいこう記録"; $("hub-tour").className = "tour-name best";
+      $("hub-round").innerHTML = `<span class="best-rec">${bestHead(S.best)}</span>${chal}`;
+    } else {
+      $("hub-tour").textContent = TOURS[st.tour].name; $("hub-tour").className = "tour-name t" + st.tour;
+      $("hub-round").innerHTML = st.round + (st.final ? "!!" : "") + chal;
+    }
     $("hub-progress").innerHTML = TOURS.map((t, ti) => `<div class="pg-tour"><span class="pg-name">${t.name.replace("大会", "")}</span>${t.rounds.map((r, i) => {
-      const idx = STAGES.findIndex(s => s.tour === ti && s.round === r); return `<i class="${idx < R.stage ? "won" : idx === R.stage ? "now" : ""}" title="${r}"></i>`; }).join("")}</div>`).join("");
+      const idx = STAGES.findIndex(s => s.tour === ti && s.round === r);
+      return `<i class="${idx < mark ? "won" : idx === mark ? (showBest ? "last" : "now") : ""}" title="${r}"></i>`; }).join("")}</div>`).join("");
     const OP = oppOf(R, R.stage), tp = teamPower(R), op = sumOf(OP.ov) / POS.length;
     $("vs-me-name").textContent = R.name; $("vs-me-power").innerHTML = `${gradeBadge(tp)}<small>合計</small>${teamSum(R)}`;
     $("vs-op-name").textContent = R.opps[R.stage]; $("vs-op-power").innerHTML = `${gradeBadge(op)}<small>合計</small>${sumOf(OP.ov)}`;
-    $("hub-opp").innerHTML = oppLine(OP);
+    $("hub-opp").innerHTML = oppLine(OP, `${stageLabel(R.stage)}の あいて`);
     renderPitch($("hub-pitch"), R);
     // ルーレットの途中ならルーレットへ、回し終えていたら試合へ(ページを開き直しても算数をやり直せないように)
     // 大会チャレンジのとちゅう(勝ちつづけている間)は、算数なしで つぎの試合へ
@@ -405,7 +447,7 @@
     $("slot").classList.toggle("hidden", done && !RL.last);
     const role = RL.sel ? POS.find(p => p.id === RL.sel).role : null;
     if (!RL.busy && !RL.last) {   // 直前のけっかを見せている間はリールをそのままにする
-      [0, 1, 2].forEach(i => { const r = $("reel" + i); r.querySelector(".reel-name").textContent = role ? ABIL[role][i] : "-"; r.querySelector(".reel-num").textContent = "--"; r.className = "reel"; r.style.removeProperty("--g"); });
+      REELS.forEach(i => { const r = $("reel" + i); r.querySelector(".reel-name").textContent = role ? ABIL[role][i] : "-"; r.querySelector(".reel-num").textContent = "--"; r.className = "reel"; r.style.removeProperty("--g"); });
       $("slot-lamp").className = "slot-lamp"; $("slot-lamp-txt").textContent = ""; $("slot-result").innerHTML = "";
     }
     $("roul-msg").innerHTML = done ? `ルーレット終了！ チーム力(合計) <b>${teamSum(R)}</b>` :
@@ -423,7 +465,7 @@
     btn: [0, 0, 0, 0.04, 0.12, 0.3, 0.45],                    // 当たり帯(0〜6)ごと: 押す前にボタンが光る割合
     yokoku: { 1: 0.08, 2: 0.18, 3: 0.5, 4: 0.85, 5: 1 },      // 結果の段(S=5 A=4 B=3 C=2 それより下=1)ごと: リールの前に予告が出る割合
     kind: { 1: { step: 1 }, 2: { step: 3, cut: 1 }, 3: { step: 5, cut: 5 }, 4: { step: 4, cut: 4, crowd: 3 }, 5: { step: 4, cut: 4, crowd: 3 } },
-    again: { 1: 0, 2: 0.06, 3: 0.2, 4: 0.3, 5: 0.4 },         // 3つ目のリールが「もう一丁!」で回り直す割合
+    again: { 1: 0, 2: 0.06, 3: 0.2, 4: 0.3, 5: 0.4 },         // さいごのリールが「もう一丁!」で回り直す割合
     pk: { 4: 0.45, 5: 0.6 },                                  // A 以上のリーチで PK 対決になる割合
     freeze: 0.18,                                             // S のとき、画面がまっ暗になるフリーズの割合
   };
@@ -557,7 +599,7 @@
     RL.busy = true; roulRender(); ac();
     const p = rollPlayer(role, tk.set, tk.tier), tier = p.tier, P = fxPlan(p);
     if (tk.btn) { fxPress(tk.btn, bx, by); await sleep(500); }
-    const reels = [0, 1, 2].map(i => $("reel" + i)), timers = [], on = [false, false, false];
+    const reels = REELS.map(i => $("reel" + i)), timers = [], on = REELS.map(() => false);
     const spinReel = i => {
       const r = reels[i]; clearInterval(timers[i]); on[i] = true; r.className = "reel spinning"; r.style.removeProperty("--g");
       timers[i] = setInterval(() => { r.querySelector(".reel-num").textContent = ri(10, 99); if (on.indexOf(true) === i) SFX.tick(); }, 55);
@@ -569,7 +611,7 @@
     };
     const lamp = $("slot-lamp");
     if (P.freeze) {
-      // フリーズ: 回り始めたリールが止まり、画面がまっ暗・無音に → 大爆発で3つ同時に止まる(S だけ)
+      // フリーズ: 回り始めたリールが止まり、画面がまっ暗・無音に → 大爆発で5つ同時に止まる(S だけ)
       reels.forEach((r, i) => spinReel(i));
       await sleep(650);
       SFX.off(); reels.forEach((r, i) => { clearInterval(timers[i]); on[i] = false; });
@@ -577,8 +619,8 @@
       await sleep(1700);
       b.remove(); flash("rainbow"); SFX.boom(); shake(true); edge("rainbow"); confetti(140, true);
       lamp.className = "slot-lamp rainbow"; $("slot-lamp-txt").textContent = LAMP_TXT.rainbow;
-      [0, 1, 2].forEach(i => stopReel(i, true)); SFX.jackpot();
-      await bigText("覚醒!!<br><small>3つ同時ストップ!</small>", "rainbow", 1500);
+      REELS.forEach(i => stopReel(i, true)); SFX.jackpot();
+      await bigText("覚醒!!<br><small>5つ同時ストップ!</small>", "rainbow", 1500);
     } else {
       // 1) 予告ランプ
       const lampList = LAMP[tier], color = lampList[pickW(lampList.map(x => x[1]))][0];
@@ -596,14 +638,15 @@
       // 3) リール
       reels.forEach((r, i) => spinReel(i));
       await sleep(800); stopReel(0);
-      await sleep(500); stopReel(1);
-      const reach = P.pk || (p.abil[0] + p.abil[1]) / 2 >= 76;   // 能力はばらばらなので、1つ目と2つ目の平均で決める(PK 対決のときは かならずリーチ)
+      for (let i = 1; i < LAST; i++) { await sleep(330); stopReel(i); }
+      // 能力はばらばらなので、さいご以外の4つの平均で決める(PK 対決のときは かならずリーチ)
+      const reach = P.pk || p.abil.slice(0, LAST).reduce((x, y) => x + y, 0) / LAST >= 76;
       if (reach) {
-        reels[2].classList.add("reach"); SFX.reach(); bigText("リーチ!!", "red", 900);
+        reels[LAST].classList.add("reach"); SFX.reach(); bigText("リーチ!!", "red", 900);
         if (P.pk) { await sleep(950); await fxPK(P.lv); } else await sleep(1700);
       } else await sleep(600);
-      if (P.again) await fxAgain(2, P.again, p.abil[2], spinReel, stopAt);
-      stopReel(2); reels[2].classList.remove("reach");
+      if (P.again) await fxAgain(LAST, P.again, p.abil[LAST], spinReel, stopAt);
+      stopReel(LAST); reels[LAST].classList.remove("reach");
       await sleep(350);
     }
     // 4) けっか: カードを溜めてめくる
@@ -635,8 +678,9 @@
   // 試合のなりゆきは、キックオフのときに決めた種(seed)から作る(とちゅうで閉じて開き直しても、同じ試合になる)。
   const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   function poisson(l, rnd) { let L = Math.exp(-l), k = 0, p = 1; do { k++; p *= rnd(); } while (p > L); return k - 1; }
-  // きょうの調子(運しだい)。d は1人あたりの強さの ふえかた(合計では8倍)。合計が大きくても、調子しだいで負けることがある
-  const COND = [{ n: "絶不調", d: -6, w: 1 }, { n: "不調", d: -3, w: 2 }, { n: "ふつう", d: 0, w: 4 }, { n: "好調", d: 3, w: 2 }, { n: "絶好調", d: 6, w: 1 }];
+  // きょうの調子(運しだい)。lo〜hi は 合計に たされる数で、試合ごとに乱数で決まる(平均は 好調 +24・絶好調 +48 くらい)。
+  // 合計が大きくても、調子しだいで負けることがある
+  const COND = [{ n: "絶不調", lo: -56, hi: -41, w: 1 }, { n: "不調", lo: -40, hi: -8, w: 2 }, { n: "ふつう", lo: 0, hi: 0, w: 4 }, { n: "好調", lo: 8, hi: 40, w: 2 }, { n: "絶好調", lo: 41, hi: 56, w: 1 }];
   const GOAL_K = 20;   // 大きいほど番くるわせが起きやすい(1人あたりの強さの差が +10 で2割、+20 で5% くらい負ける。+30 以上は まず負けない)
   // あいての8人: その試合の強さ(pow)のまわりに ばらつかせる。1人は とびぬけた「注目選手」(GK 以外)
   function oppTeam(pow) {
@@ -647,13 +691,13 @@
   }
   function oppOf(R, i) { R.oppT = R.oppT || []; return R.oppT[i] || (R.oppT[i] = oppTeam(STAGES[i].pow)); }
   // あいての選手の強さ(ポジションごと)と注目選手
-  function oppLine(OP) {
+  function oppLine(OP, head) {
     const chips = POS.map((p, i) => { const g = gradeOf(OP.ov[i]); return `<span class="opc${i === OP.ace ? " ace" : ""}" style="--g:${g[2]}"><i>${p.role}</i><b>${g[1]}</b>${OP.ov[i]}</span>`; }).join("");
     const a = OP.ace, g = gradeOf(OP.ov[a]);
-    return `<div class="opp-title">あいての選手</div><div class="opp-chips">${chips}</div>` +
+    return `<div class="opp-title">${head || "あいての選手"}</div><div class="opp-chips">${chips}</div>` +
       `<div class="opp-ace">注目選手: ${POS[a].role} <b>${esc(OP.nm[a])}</b> <span style="color:${g[2]}">${g[1]} ${OP.ov[a]}</span></div>`;
   }
-  const condTag = c => `<span class="cond k${c}">${COND[c].n}${COND[c].d ? ` ${COND[c].d > 0 ? "+" : "−"}${Math.abs(COND[c].d) * POS.length}` : ""}</span>`;
+  const condTag = (c, b) => `<span class="cond k${c}">${COND[c].n}${b ? ` ${b > 0 ? "+" : "−"}${Math.abs(b)}` : ""}</span>`;   // b: 合計に たす数
   let AUTO = 0;   // 勝ったあと、自動で つぎへ進むタイマー
   async function startMatch() {
     const R = S.run;
@@ -666,7 +710,8 @@
     const rpickW = w => { let u = rnd() * sumOf(w); for (let i = 0; i < w.length; i++) { u -= w[i]; if (u < 0) return i; } return w.length - 1; };
     const meOv = POS.map(p => R.players[p.id].ov), Tsum = sumOf(meOv), Osum = sumOf(OP.ov);
     const c1 = rpickW(COND.map(c => c.w)), c2 = rpickW(COND.map(c => c.w));
-    const d = (Tsum - Osum) / POS.length + COND[c1].d - COND[c2].d;   // 1人あたりの強さの差(調子こみ)
+    const b1 = rri(COND[c1].lo, COND[c1].hi), b2 = rri(COND[c2].lo, COND[c2].hi);   // 調子の数(合計に たす。試合ごとの乱数)
+    const d = (Tsum + b1 - Osum - b2) / POS.length;   // 1人あたりの強さの差(調子こみ)
     const g1 = Math.min(poisson(1.35 * Math.exp(d / GOAL_K), rnd), 9), g2 = Math.min(poisson(1.35 * Math.exp(-d / GOAL_K), rnd), 9), ev = [];
     // 点を決める人(FW ほど、強いほど 決めやすい)
     const wt = ovs => POS.map((p, i) => p.role === "GK" ? 0 : (p.role === "FW" ? 5 : p.role === "MF" ? 2 : 0.5) * ovs[i]);
@@ -685,17 +730,18 @@
     $("m-tour").textContent = stageLabel(R.stage); $("m-me").textContent = R.name; $("m-op").textContent = opp;
     $("m-s1").textContent = "0"; $("m-s2").textContent = "0"; $("m-log").innerHTML = ""; $("m-end").classList.add("hidden"); $("m-pk").classList.add("hidden");
     $("m-clock").textContent = "キックオフ"; $("m-ball").style.left = "50%";
-    const info = (a, b) => { $("m-me-info").innerHTML = `合計 <b>${Tsum}</b>${a == null ? "" : condTag(a)}`; $("m-op-info").innerHTML = `合計 <b>${Osum}</b>${b == null ? "" : condTag(b)}`; };
+    const info = (a, b) => { $("m-me-info").innerHTML = `合計 <b>${Tsum}</b>${a ? condTag(...a) : ""}`; $("m-op-info").innerHTML = `合計 <b>${Osum}</b>${b ? condTag(...b) : ""}`; };   // a, b: [調子, 調子の数]
     info();
     log(`<b>${esc(R.name)}</b> 合計${Tsum} 対 <b>${esc(opp)}</b> 合計${Osum}`, "info");
     const top = STAGES.findIndex(s => s.tour === st.tour) === R.stage;   // 大会のさいしょの試合は、大会の名前も
     await bigText(`${top ? TOURS[st.tour].name + "<br>" : ""}${st.round}${st.final ? "!!" : ""}<br><small>vs ${esc(opp)}</small>`, st.final ? "red" : "gold", top ? 1300 : 900);
     // きょうの調子を くじで見せる
     $("m-clock").textContent = "きょうの調子は…?";
-    for (let i = 0; i < 7; i++) { info(ri(0, 4), ri(0, 4)); SFX.tick(); await sleep(70); }
-    info(c1, c2); SFX.stop(c1 >= c2);
-    if (c1 - c2 >= 2) log("きょうは こっちが のってる！", "info");
-    else if (c2 - c1 >= 2) log("あいては 調子がいい… 気をつけろ！", "pinch");
+    const rc = () => { const k = ri(0, 4); return [k, ri(COND[k].lo, COND[k].hi)]; };   // くじの見せかけ(けっかには関係ない)
+    for (let i = 0; i < 7; i++) { info(rc(), rc()); SFX.tick(); await sleep(70); }
+    info([c1, b1], [c2, b2]); SFX.stop(b1 >= b2);
+    if (b1 - b2 >= 40) log("きょうは こっちが のってる！", "info");
+    else if (b2 - b1 >= 40) log("あいては 調子がいい… 気をつけろ！", "pinch");
     await sleep(500);
     SFX.whistle(); await sleep(350);
     let s1 = 0, s2 = 0, k = 0, led = false, trailed = false, late = false;
@@ -918,10 +964,10 @@
         <li>3問全部いっぱつ正解なら <b>ボーナスコイン</b>(金や虹が出やすい)で ルーレット+1回！</li>
         <li>いっぱつ正解で <b>スカウト力 +3</b>、ヒントを見て正解で +1。スカウト力が上がるほど、ルーレットで強い選手が来るようになる！ さいしょは弱い選手ばかりだけど、算数をがんばるほど だんだん強くなる。</li>
         <li>答えのあとに「<b>今日のワザ</b>」が出る。きろくの<b>ワザ図鑑</b>で、8つのワザ(考え方)をきたえよう。</li>
-        <li><b>ドパルーレット</b>:いちばん弱い選手が自動でえらばれる(ほかの選手をタップしてかえてもOK)。強い選手が出たら<b>自動で入れかえ</b>、弱かったらそのまま。 予告ランプが<span style="color:#ff5252">赤</span>・<span style="color:#ffc400">金</span>・<span class="rainbow-txt">虹</span>なら期待大！<br>
+        <li><b>ドパルーレット</b>:いちばん弱い選手が自動でえらばれる(ほかの選手をタップしてかえてもOK)。強い選手が出たら<b>自動で入れかえ</b>、弱かったらそのまま。 能力は5つ(シュート・ドリブル・パス・守備・フィジカル。GK はセーブ・はんのう・キック・パス・フィジカル)で、5つの平均が「総合」。 予告ランプが<span style="color:#ff5252">赤</span>・<span style="color:#ffc400">金</span>・<span class="rainbow-txt">虹</span>なら期待大！<br>
           まわす前に<b>ボタンが光る</b>・<b>監督のカットイン</b>・<b>ステップアップ</b>・<b>もう一丁!</b>・<b>PK勝負</b>・画面がまっ暗になる<b>フリーズ</b>…が出たらチャンス！
           <span style="color:#ffc400">金色</span>が出たら A か S、<span class="rainbow-txt">虹色</span>が出たら S 確定！ <span style="color:#ff5252">赤</span>はハズレることもある。</li>
-        <li>8人制(GK1・DF3・MF3・FW1)、前半15分・後半15分。8人の総合を たした数が「<b>チーム力</b>(合計)」。試合の前に、あいての選手の強さと合計も見られる。 合計が大きいほうが勝ちやすいけど、「<b>きょうの調子</b>」しだいで 負けることも…！ さいごまで ハラハラ！</li>
+        <li>8人制(GK1・DF3・MF3・FW1)、前半15分・後半15分。8人の総合を たした数が「<b>チーム力</b>(合計)」。試合の前に、あいての選手の強さと合計も見られる。 合計が大きいほうが勝ちやすいけど、「<b>きょうの調子</b>」(合計に たされる数。試合ごとに かわる)しだいで 負けることも…！ さいごまで ハラハラ！</li>
         <li>算数をといてガチャを引いたら <b>大会チャレンジ</b>！ 世田谷大会 → 東京都大会 → 全国大会と、<b>勝つかぎり つぎの試合へどんどん進む</b>。負けたらチャレンジ終了。優勝した大会があれば「<b>イエーイ!!</b>」。 また算数で強くなって、世田谷大会1回戦から もう一度チャレンジ！(選手は そのまま)</li>
       </ol>
       <p class="note">問題は毎回ちがう数字で作られるので、答えをおぼえることはできません。ニガテなジャンルほど出やすくなります。</p>`;
