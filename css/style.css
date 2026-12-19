@@ -270,6 +270,7 @@ table.rec td.num { text-align: right; font-family: var(--num); font-weight: 700;
 .bigtxt { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(.3); z-index: 60; pointer-events: none; opacity: 0; text-align: center; white-space: nowrap;
   font-weight: 900; font-size: 58px; line-height: 1.1; color: #fff; -webkit-text-stroke: 2px #000; text-shadow: 0 5px 0 #000, 0 0 30px rgba(255,255,255,.7); }
 .bigtxt small { font-size: 26px; }
+.bigtxt.narrow { font-size: 50px; }   /* 長い文字(フリーキック!)を スマホの はばに おさめる */
 .bigtxt .call { display: block; font-size: 30px; line-height: 1.2; margin-top: 6px; }   /* 準決勝・決勝の「勝てば…!」 */
 .bigtxt.on { animation: bigin 1.2s ease forwards; }
 .bigtxt.gold { color: #ffe14d; } .bigtxt.red { color: #ff5040; }
@@ -665,9 +666,86 @@ ruby rt { font-size: .52em; font-weight: 700; letter-spacing: 0; opacity: .9; }
   .board-info { white-space: normal; line-height: 1.6; } .board-mid { width: 36px; }   /* 調子の札は 合計の下に */
 }
 
+/* ---------- ルーレットの見せ方(ふやした分): ボール落下・ドリブル突破・実況・シュートボタン・フリーキック ---------- */
+/* ボール落下(スロットに 大きなボールが落ちてくる) */
+.drop { position: fixed; z-index: 57; width: 120px; height: 120px; pointer-events: none; transition: opacity .2s; }
+.drop svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 8px 6px rgba(0,0,0,.45)); }
+.drop.red svg { filter: drop-shadow(0 0 12px rgba(255,46,77,.75)); }
+.drop.gold svg { filter: drop-shadow(0 0 16px rgba(255,196,0,.85)); }
+.drop.rainbow svg { filter: drop-shadow(0 0 18px rgba(255,255,255,.85)); animation: dropspin 1.4s linear infinite; }
+@keyframes dropspin { to { transform: rotate(360deg); } }
+.drop b { position: absolute; left: 50%; bottom: 100%; margin-bottom: 2px; white-space: nowrap; font-size: 30px; font-weight: 900; color: #fff;
+  -webkit-text-stroke: 2px #000; text-shadow: 0 3px 0 #000; opacity: 0; transform: translateX(-50%); animation: droptxt .3s .42s ease-out forwards; }
+.drop.red b { color: #ff5a6e; } .drop.gold b { color: #ffd23c; }
+.drop.rainbow b { background: linear-gradient(90deg, #ff4d4d, #ffb020, #ffe14d, #4dff88, #4dc3ff, #8a5cff); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-stroke: 0; text-shadow: none; filter: drop-shadow(0 3px 0 #000); }
+@keyframes droptxt { from { opacity: 0; transform: translate(-50%, 10px) scale(1.4); } to { opacity: 1; transform: translateX(-50%); } }
+.drop.out { opacity: 0; }
+/* ドリブル突破(スロットの上に重ねる。相手を1人ずつ ぬいていく) */
+.drib { position: absolute; inset: 0; z-index: 3; border-radius: 15px; overflow: hidden; background: linear-gradient(180deg, #1a0f33 0%, #143a22 52%, #1f6a33 100%); animation: fadein .15s; }   /* リールが すけないように ぬりつぶす */
+.drib.out { opacity: 0; transition: opacity .24s; }
+.drib::after { content: ""; position: absolute; left: 3%; right: 3%; bottom: 8px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.35); }   /* 地面の線 */
+.drib.rb { box-shadow: inset 0 0 0 3px #fff, inset 0 0 18px rgba(255,255,255,.5); }
+.dr-cnt { position: absolute; left: 0; right: 0; top: 6px; text-align: center; font-weight: 900; font-size: 24px; line-height: 1.2; color: #fff; -webkit-text-stroke: 1.5px #000; text-shadow: 0 3px 0 #000; }
+.dr-cnt.c1 { color: #5cc0ff; } .dr-cnt.c2 { color: #3ee58e; } .dr-cnt.c3 { color: #ff5a6e; } .dr-cnt.c4 { color: #ffd23c; } .dr-cnt.lost { color: #8ec5ff; }
+.dr-cnt.c1, .dr-cnt.c2, .dr-cnt.c3, .dr-cnt.c4, .dr-cnt.rb { animation: popin .25s; }
+.dr-cnt.rb { background: linear-gradient(90deg, #ff4d4d, #ffb020, #ffe14d, #4dff88, #4dc3ff, #8a5cff); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-stroke: 0; text-shadow: none; filter: drop-shadow(0 3px 0 #000); }
+.dr-lane { position: absolute; left: 3%; right: 3%; bottom: 10px; height: 62%; }
+.dr-df, .dr-me { position: absolute; bottom: 0; height: 80%; aspect-ratio: 40 / 60; transform: translateX(-50%); }
+.dr-df svg, .dr-me svg { display: block; width: 100%; height: 100%; }
+.dr-df { transform-origin: 50% 100%; transition: transform .25s, opacity .25s; }
+.dr-df.beaten { transform: translateX(-50%) rotate(-80deg); opacity: .45; }   /* ぬかれて たおれる */
+.dr-df.steal { transform: translateX(-85%) scale(1.12); }                        /* とりに来る */
+.dr-me { z-index: 1; transition: left .23s ease-in-out; }
+.dr-me.hop svg { animation: drhop .26s ease-out; }
+@keyframes drhop { 50% { transform: translateY(-16px); } }
+.dr-me.lost svg { transform: rotate(14deg); opacity: .7; transition: transform .2s, opacity .2s; }
+.dr-ball { position: absolute; left: 62%; bottom: -4%; width: 46%; transition: transform .28s ease-in, opacity .2s; }
+.dr-ball svg { display: block; width: 100%; height: auto; }
+.dr-ball.shot { transform: translate(var(--sx), var(--sy)) scale(.85); }
+.dr-ball.lost { transform: translateX(70%); opacity: 0; }
+.dr-goal { position: absolute; right: 0; bottom: 0; height: 92%; aspect-ratio: 40 / 60; transform-origin: 0 100%; }
+.dr-goal svg { display: block; width: 100%; height: 100%; }
+.dr-goal.in { animation: netshake .45s; }
+/* 実況テロップ(スロットのすぐ上。文字は 左から じゅんに出る) */
+.telop { position: absolute; left: 3%; right: 3%; top: -48px; min-height: 40px; z-index: 4; display: flex; align-items: center; gap: 8px; padding: 2px 10px 2px 6px; border-radius: 10px;
+  background: rgba(8,12,30,.92); border: 2px solid var(--tc); box-shadow: 0 0 10px var(--tc); color: #fff; font-weight: 900; font-size: 20px; line-height: 1.15; white-space: nowrap; overflow: hidden;
+  animation: telopin .25s ease-out; transition: opacity .3s, transform .3s; --tc: #ffffff; }
+.telop i { flex: none; font-style: normal; padding: 2px 8px; border-radius: 6px; background: var(--tc); color: #111; font-size: 15px; }
+.telop span { clip-path: inset(0 100% 0 0); animation: telopwipe .6s .15s steps(12, end) forwards; }
+@keyframes telopin { from { opacity: 0; transform: translateX(-12px); } }
+@keyframes telopwipe { to { clip-path: inset(0 0 0 0); } }
+.telop.green { --tc: #3ee58e; } .telop.red { --tc: #ff4a60; } .telop.gold { --tc: #ffc400; } .telop.gold span { color: #ffe14d; }
+.telop.rainbow { --tc: #ff5ec8; animation: telopin .25s ease-out, huespin 3s linear infinite; }
+.telop.out { opacity: 0; transform: translateY(-6px); }
+@media (max-width: 420px) { .telop { font-size: 17px; gap: 6px; } .telop i { font-size: 13px; padding: 2px 6px; } }
+/* シュートボタン(リーチのとき、さいごのリールの上。タップで止まる) */
+.push { position: fixed; z-index: 59; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; animation: pushin .3s cubic-bezier(.2,1.5,.4,1); }
+.push-btn { pointer-events: auto; width: 112px; height: 112px; border-radius: 50%; border: 5px solid #fff; cursor: pointer; font: inherit; font-weight: 900; font-size: 19px; letter-spacing: -.5px; white-space: nowrap; padding: 0; line-height: 1; color: #1d2b4f;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #c9d3ec); box-shadow: 0 6px 0 rgba(0,0,0,.35), 0 0 0 4px var(--pc), 0 0 20px 4px var(--pc); animation: pushpulse 1s ease-in-out infinite; --pc: rgba(255,255,255,.55); }
+.push.red .push-btn { color: #fff; -webkit-text-stroke: 1px #5a0010; background: radial-gradient(circle at 35% 30%, #ff9aa8, #d0102e); --pc: rgba(255,46,77,.7); }
+.push.gold .push-btn { color: #4a2a00; background: radial-gradient(circle at 35% 30%, #fff6c2, #ffb300); --pc: rgba(255,196,0,.75); }
+.push.rainbow .push-btn { color: #fff; -webkit-text-stroke: 1.5px #000; background: conic-gradient(#ff4d4d, #ffb020, #ffe14d, #4dff88, #4dc3ff, #8a5cff, #ff5ec8, #ff4d4d); --pc: rgba(255,255,255,.8);
+  animation: pushpulse 1s ease-in-out infinite, huespin 3s linear infinite; }
+.push small { font-weight: 900; font-size: 18px; color: #fff; text-shadow: 0 2px 0 #000; }
+.push.hit .push-btn { transform: scale(1.3); opacity: 0; transition: transform .22s, opacity .22s; animation: none; }
+.push.hit small { opacity: 0; }
+@keyframes pushin { from { transform: translate(-50%, -50%) scale(.3); opacity: 0; } }
+@keyframes pushpulse { 50% { transform: scale(1.07); } }
+/* フリーキック(PK の部品を使う。かべ と、キーパーの とび方・バーに当たる) */
+.fk-wall { position: absolute; left: 50%; top: 47%; width: 40%; display: flex; justify-content: center; gap: 1%; transform: translateX(-50%); }
+.fk-wall svg { display: block; width: 23%; height: auto; }
+.fk.dive .fk-wall svg { animation: walljump .5s ease-out; }
+.fk.dive .fk-wall svg:nth-child(2n) { animation-delay: .05s; }
+@keyframes walljump { 40% { transform: translateY(-16px); } }
+.fk.dive .pk-keeper { transform: translateX(calc(-50% + var(--kx))) rotate(var(--kr)); }
+.fk.bar .pk-goal { animation: barshake .35s; }
+.fk.bar.goal .pk-goal { animation: netshake .45s; }
+@keyframes barshake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+
 /* 端末の設定で「視差効果を減らす(動きを減らす)」を入れているときは、画面の光とゆれを出さない */
 @media (prefers-reduced-motion: reduce) {
   .flash, .edge { display: none !important; }
   #app.shake, #app.shake-l { animation: none; }
   .lad-mark.me i, .lad-mark.new, .lad-step.arrive, .lad-step.cup.got .lad-mark i, .lad-left.pop b, .lad-left.pop.win { animation: none; }
+  .push-btn, .push.rainbow .push-btn, .drop.rainbow svg, .telop.rainbow, .fk.dive .fk-wall svg { animation: none; }
 }
