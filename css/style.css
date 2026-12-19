@@ -184,13 +184,85 @@ b { font-weight: 900; }
 .roul-msg { text-align: center; font-weight: 900; font-size: 19px; min-height: 58px; display: flex; align-items: center; justify-content: center; }   /* 2行ぶん とっておく(高さが かわらない) */ .roul-msg small { font-size: 17px; }
 .roul-msg b { color: var(--gold); }
 .slot { background: linear-gradient(180deg, #2a1240, #150a26); border: 3px solid #ffb300; border-radius: 18px; padding: 12px; margin: 10px 0; box-shadow: 0 0 24px rgba(255,180,0,.25), inset 0 0 30px rgba(0,0,0,.6); }
-.slot-lamp { height: 44px; margin: 0 auto 10px; width: 70%; border-radius: 99px; display: grid; place-items: center; font-weight: 900; font-size: 22px; background: #2b2340; color: #fff; border: 2px solid rgba(255,255,255,.15); transition: background .2s; }
-.slot-lamp.spin { animation: lampspin .9s linear infinite; }   /* 色は なめらかに かわる(速い点めつは しない) */
-@keyframes lampspin { 0%, 100% { background: #1f5fd6; } 33% { background: #2fbf5b; } 66% { background: #e8402e; } }
-.slot-lamp.blue { background: #1f5fd6; } .slot-lamp.green { background: #22a34a; }
-.slot-lamp.red { background: #e8402e; box-shadow: 0 0 14px rgba(255,80,64,.6); animation: shake .3s 3; }
-.slot-lamp.gold { background: linear-gradient(180deg, #fff2a8, #ffb300); color: #4a2a00; box-shadow: 0 0 16px rgba(255,196,0,.6); animation: shake .3s 4; }
-.slot-lamp.rainbow { background: linear-gradient(90deg, #ff4d4d, #ffb020, #ffe14d, #4dff88, #4dc3ff, #8a5cff, #ff5ec8); background-size: 200% 100%; box-shadow: 0 0 18px rgba(255,255,255,.45); animation: rainbowmove 3s linear infinite, shake .3s 5; text-shadow: 0 2px 2px rgba(0,0,0,.6); }
+/* 予告ランプ: 左に マスコット「ドパボール」(段より大きく、上下に すこし はみ出す。段の高さは 前と同じ)、右に 光るカプセル。ためる → 光る(出し方 4つ) → ときどき「なんども タップ!」・ランクアップ・ざんねん */
+.slot-lamp { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; width: min(100%, 440px); height: 44px; margin: 0 auto 10px;
+  touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.lp-ball { flex: none; position: relative; width: 56px; height: 56px; cursor: pointer; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .35)); }
+.lp-ball svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.lp-cap { position: relative; flex: 1; min-width: 0; height: 42px; border-radius: 99px; display: grid; place-items: center; overflow: hidden; cursor: pointer;
+  font-weight: 900; font-size: 21px; line-height: 1.2; color: #fff; white-space: nowrap; background: #2b2340; border: 2px solid rgba(255, 255, 255, .15); transition: background .2s; }
+.lp-cap > span { position: relative; z-index: 2; padding: 0 12px; }
+.lp-cap::after { content: ""; position: absolute; z-index: 1; left: 7%; right: 7%; top: 3px; height: 36%; border-radius: 99px; pointer-events: none;
+  background: linear-gradient(rgba(255, 255, 255, .28), rgba(255, 255, 255, 0)); }   /* つや */
+.slot-lamp.idle .lp-cap::after, .slot-lamp.charge .lp-cap::after, .slot-lamp.tap .lp-cap::after { opacity: .35; }
+/* まつ間: ドパボールは ねむっていて、カプセルは うすく 息をする */
+.slot-lamp.idle .lp-cap { background: #241d38; color: #b3add9; font-size: 17px; animation: lpbreath 2.4s ease-in-out infinite; }
+@keyframes lpbreath { 50% { border-color: rgba(255, 255, 255, .35); box-shadow: 0 0 10px rgba(180, 160, 255, .25); } }
+/* ためる: 白い光が 走る(長く ためるときは ゆっくり) */
+.slot-lamp.charge .lp-cap { background: #2b2340; color: #d9d4ff; font-size: 18px; }
+.slot-lamp.charge .lp-cap::before { content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; left: -45%; width: 45%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .5), transparent); animation: lpsweep .55s linear infinite; }
+.slot-lamp.charge.long .lp-cap::before { animation-duration: .85s; }
+@keyframes lpsweep { to { left: 100%; } }
+/* 色(右ほど 期待大): 青 < 緑 < 赤 < 金 < 虹 */
+.slot-lamp.blue .lp-cap { background: linear-gradient(180deg, #3d7cf0, #1a4fc0); }
+.slot-lamp.green .lp-cap { background: linear-gradient(180deg, #3ccf6a, #17893a); }
+.slot-lamp.red .lp-cap { background: linear-gradient(180deg, #ff6a55, #d22a1c); box-shadow: 0 0 14px rgba(255, 80, 64, .6); }
+.slot-lamp.gold .lp-cap { background: linear-gradient(180deg, #fff2a8, #ffb300); color: #4a2a00; box-shadow: 0 0 16px rgba(255, 196, 0, .6); }
+.slot-lamp.rainbow .lp-cap { background: #8a5cff; box-shadow: 0 0 18px rgba(255, 255, 255, .45); text-shadow: 0 2px 2px rgba(0, 0, 0, .5); }
+.slot-lamp.rainbow .lp-cap::before { content: ""; position: absolute; z-index: 0; inset: 0; background: linear-gradient(90deg, #ff4d4d, #ffb020, #ffe14d, #4dff88, #4dc3ff, #8a5cff, #ff5ec8, #ff4d4d); background-size: 200% 100%; animation: rainbowmove 3s linear infinite; }
+.slot-lamp.prem .lp-cap { border-color: #fff; box-shadow: 0 0 22px rgba(255, 255, 255, .75), inset 0 0 8px rgba(255, 220, 80, .9); }
+.slot-lamp.prem .lp-cap > span { color: #fff6b0; }
+/* 出し方 */
+.lp-cap.pop { animation: lppop .38s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes lppop { 0% { transform: scale(1.2); } }
+.lp-cap.wipe { animation: lpwipe .42s ease-out; }
+@keyframes lpwipe { from { clip-path: inset(0 100% 0 0 round 99px); } to { clip-path: inset(0 0 0 0 round 99px); } }
+.lp-cap.typing > span { animation: lptype .6s steps(10) backwards; }
+@keyframes lptype { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.lp-cap.shk { animation: shake .2s 2; }
+.lp-cap.tease { animation: lptease .95s ease-in-out; }
+@keyframes lptease { 25% { transform: scale(1.08); } 35% { transform: scale(1.08) translateX(-4px); } 45% { transform: scale(1.08) translateX(4px); } 55% { transform: scale(1.08) translateX(-3px); } 100% { transform: scale(.97); } }
+/* 信号(ピッ・ピッ・ポーン) */
+.lp-sig { position: absolute; z-index: 3; inset: 0; display: flex; align-items: center; justify-content: center; gap: 20px; background: #1c1630; }
+.lp-sig i { width: 22px; height: 22px; border-radius: 50%; background: #3a3354; box-shadow: inset 0 2px 3px rgba(0, 0, 0, .5); }
+.lp-sig i.on { background: #fff; box-shadow: 0 0 10px #fff; }
+.lp-sig i.c-blue { background: #3d7cf0; box-shadow: 0 0 12px #3d7cf0; } .lp-sig i.c-green { background: #3ccf6a; box-shadow: 0 0 12px #3ccf6a; }
+.lp-sig i.c-red { background: #ff4a3a; box-shadow: 0 0 14px #ff4a3a; } .lp-sig i.c-gold { background: #ffd23c; box-shadow: 0 0 16px #ffd23c; }
+.lp-sig i.c-rainbow { background: conic-gradient(#ff4d4d, #ffb020, #ffe14d, #4dff88, #4dc3ff, #8a5cff, #ff5ec8, #ff4d4d); box-shadow: 0 0 16px #fff; }
+/* カプセル(ぶるぶる → パカッ) */
+.lp-egg { position: absolute; z-index: 3; inset: 0; display: flex; animation: shake .2s linear infinite; }
+.lp-egg i { flex: 1; background: linear-gradient(180deg, #eef1f8, #a3a9c0); transition: transform .34s cubic-bezier(.3, 1.4, .5, 1), opacity .34s; }
+.lp-egg i:first-child { background: linear-gradient(180deg, #f4f0ff, #b9b0d8); border-right: 2px solid #7d7898; }
+.lp-egg b { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; transform: translate(-50%, -50%); display: grid; place-items: center; border-radius: 50%;
+  background: #fff; border: 2px solid #7d7898; font-size: 19px; line-height: 1; color: #5a5677; transition: opacity .2s; }   /* 丸いシール */
+.lp-egg.open { animation: none; }
+.lp-egg.open i:first-child { transform: translateX(-75%) rotate(-10deg); opacity: 0; }
+.lp-egg.open i:last-child { transform: translateX(75%) rotate(10deg); opacity: 0; }
+.lp-egg.open b { opacity: 0; }
+/* 「ランプを なんども タップ!」のゲージ */
+.slot-lamp.tap .lp-cap { background: #2b2340; color: #fff; animation: lptapring .7s ease-in-out infinite; }
+.slot-lamp.tap .lp-cap > span { font-size: 18px; }
+@keyframes lptapring { 50% { box-shadow: 0 0 0 5px rgba(255, 210, 60, .55); } }
+.lp-gauge { position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, #ffb020, #ff4d4d); transition: width .12s; }
+/* 「ランクアップ!」の札 */
+.lp-upb { position: absolute; z-index: 5; left: 50%; top: -20px; transform: translateX(-50%); padding: 2px 12px; border-radius: 99px; white-space: nowrap; pointer-events: none; font-weight: 900; font-size: 18px; color: #fff;
+  background: linear-gradient(90deg, #ff4d4d, #ffb020); box-shadow: 0 2px 0 rgba(0, 0, 0, .4); animation: lpup .95s ease-out forwards; }
+@keyframes lpup { 0% { transform: translate(-50%, 8px) scale(.6); opacity: 0; } 15% { transform: translate(-50%, -4px) scale(1.15); opacity: 1; } 70% { transform: translate(-50%, -8px); opacity: 1; } 100% { transform: translate(-50%, -16px); opacity: 0; } }
+/* ドパボールの動き */
+.lp-ball.boing { animation: lpboing .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes lpboing { 0% { transform: scale(1.18, .82); } 50% { transform: scale(.94, 1.06) translateY(-5px); } }
+.lp-ball[data-m="sleep"] svg { animation: lpbreathe 2.6s ease-in-out infinite; }
+@keyframes lpbreathe { 50% { transform: scale(1.04, .97) translateY(1px); } }
+.lp-ball[data-m="sleep"]::after { content: "z"; position: absolute; right: -4px; top: -8px; font-weight: 900; font-size: 17px; color: #cfc8ff; pointer-events: none; animation: lpz 2.2s ease-in-out infinite; }
+@keyframes lpz { 0% { opacity: 0; transform: translate(0, 6px) scale(.7); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(9px, -12px) scale(1.25); } }
+.lp-ball[data-m="look"] .pp { animation: lplook .6s ease-in-out infinite alternate; }
+@keyframes lplook { from { transform: translateX(-4px); } to { transform: translateX(4px); } }
+.lp-ball[data-m="cheer"] svg, .lp-ball[data-m="crown"] svg, .lp-ball[data-m="prem"] svg { animation: lphop .6s ease-in-out 3; }
+@keyframes lphop { 50% { transform: translateY(-7px); } }
+@media (max-width: 400px) {
+  .slot-lamp { gap: 8px; } .lp-ball { width: 50px; height: 50px; } .lp-cap { height: 40px; font-size: 18px; }
+  .slot-lamp.idle .lp-cap, .slot-lamp.charge .lp-cap, .slot-lamp.tap .lp-cap > span { font-size: 15px; }
+}
 @keyframes rainbowmove { to { background-position: 200% 0; } }
 @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 .reels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
@@ -439,6 +511,7 @@ table.rec td.num { text-align: right; font-family: var(--num); font-weight: 700;
   #slot { grid-area: slot; margin: 6px 0 10px; display: flex; flex-direction: column; justify-content: space-evenly; }   /* のこりの高さは スロットに */
   #roul-pitch { grid-area: pitch; margin: 0; width: 100%; aspect-ratio: auto; }   /* 列の高さいっぱい */
   #s-roul .reel { padding: 10px 2px 8px; } #s-roul .reel-name { font-size: 16px; } #s-roul .reel-num { font-size: 46px; }   /* スロットが 高いぶん リールを大きく */
+  #s-roul .slot-lamp { width: min(100%, 480px); height: 58px; } #s-roul .lp-ball { width: 66px; height: 66px; } #s-roul .lp-cap { height: 52px; font-size: 23px; }   /* ランプも大きく */
   /* 画面の下のボタン: ルーレットは 右の列の いちばん下(はばも 右の列に そろえる) */
   body.on-roul .act-bar { left: calc((100vw - min(100vw, 1280px)) / 2 + 18px + (min(100vw, 1280px) - 60px) / 2 + 24px);
     padding: 0 0 calc(16px + env(safe-area-inset-bottom)); }
@@ -787,4 +860,5 @@ ruby rt { font-size: .52em; font-weight: 700; letter-spacing: 0; opacity: .9; }
   #app.shake, #app.shake-l { animation: none; }
   .lad-mark.me i, .lad-mark.new, .lad-step.arrive, .lad-step.cup.got .lad-mark i, .lad-left.pop b, .lad-left.pop.win { animation: none; }
   .push-btn, .push.rainbow .push-btn, .drop.rainbow svg, .telop.rainbow, .fk.dive .fk-wall svg { animation: none; }
+  .lp-ball svg, .lp-ball::after, .lp-ball .pp, .lp-ball.boing, .lp-cap, .lp-cap > span, .lp-cap::before, .lp-egg, .lp-upb { animation: none !important; }
 }
