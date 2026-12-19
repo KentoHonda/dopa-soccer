@@ -576,3 +576,10 @@ ruby rt { font-size: .52em; font-weight: 700; letter-spacing: 0; opacity: .9; }
 .round-name .best-rec { font-size: .62em; }
 .round-name .best-rec small { font-size: .62em; color: var(--sub); }
 .pg-tour i.last { background: transparent; box-shadow: inset 0 0 0 2px var(--gold); }
+
+/* PK 勝負: キーパーに止められる(はじいて こぼれる)・こぼれ球を押しこむ */
+.bigtxt.blue { color: #8ec5ff; }
+.pk.save .pk-ball { transform: translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) scale(.6) rotate(1080deg); transition: transform .45s cubic-bezier(.2,.7,.3,1); }
+.pk.save .pk-keeper svg { filter: drop-shadow(0 0 10px #8ec5ff); }
+.pk.kick2 .pk-keeper svg { filter: none; }
+.pk.kick2 .pk-ball { transform: translate(calc(-50% + var(--b2x)), calc(-50% + var(--b2y))) scale(.45) rotate(1440deg); transition: transform .3s cubic-bezier(.15,.7,.3,1); }

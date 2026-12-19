@@ -133,6 +133,7 @@
     crowd: () => { noise(1.3, 0.16, 0, 700); [0, .15, .3, .45, .6, .75, .9].forEach(t => tone(90, 0.08, "square", 0.08, t)); },
     boom: () => { noise(1.2, 0.35, 0, 500); sweep(160, 40, 0.9, "sawtooth", 0.14); },
     kick: () => { noise(0.08, 0.3, 0, 3000); tone(120, 0.1, "square", 0.12); },
+    save: () => { noise(0.07, 0.35, 0, 1500); [440, 370, 294].forEach((f, i) => tone(f, 0.16, "triangle", 0.07, 0.12 + i * 0.15)); },   // キーパーが はじく → ざんねん
     glint: () => [1568, 2093, 2637].forEach((f, i) => tone(f, 0.1, "sine", 0.04, i * 0.06)),
     off: () => { tone(70, 0.06, "square", 0.2); noise(0.05, 0.2, 0, 4000); },   // プツン(フリーズ)
     // 試合のハラハラ
@@ -460,13 +461,14 @@
 
   /* ---------- ルーレットの見せ方(野球人生スロットの演出から) ----------
      起きるかどうかは結果で決める。期待度にうそをつかない: 金の見せ方は A 以上、虹の見せ方は S だけ。赤はハズレ(C)もある。
-     ボタンが光る / 画面のふちが光る・ゆれる / 監督のカットイン / ステップアップ / 群れ / もう一丁 / PK 対決 / フリーズ / カードを溜めてめくる */
+     ボタンが光る / 画面のふちが光る・ゆれる / 監督のカットイン / ステップアップ / 群れ / もう一丁 / PK 勝負 / フリーズ / カードを溜めてめくる */
   const FXP = {
     btn: [0, 0, 0, 0.04, 0.12, 0.3, 0.45],                    // 当たり帯(0〜6)ごと: 押す前にボタンが光る割合
     yokoku: { 1: 0.08, 2: 0.18, 3: 0.5, 4: 0.85, 5: 1 },      // 結果の段(S=5 A=4 B=3 C=2 それより下=1)ごと: リールの前に予告が出る割合
     kind: { 1: { step: 1 }, 2: { step: 3, cut: 1 }, 3: { step: 5, cut: 5 }, 4: { step: 4, cut: 4, crowd: 3 }, 5: { step: 4, cut: 4, crowd: 3 } },
     again: { 1: 0, 2: 0.06, 3: 0.2, 4: 0.3, 5: 0.4 },         // さいごのリールが「もう一丁!」で回り直す割合
-    pk: { 4: 0.45, 5: 0.6 },                                  // A 以上のリーチで PK 対決になる割合
+    pk: { 2: 0.04, 3: 0.2, 4: 0.45, 5: 0.6 },                 // リーチで PK 勝負になる割合(A 以上は決まる。B・C はキーパーに止められる)
+    pkRevive: 0.3,                                            // A 以上の PK で、いったん止められてから こぼれ球を押しこむ割合
     freeze: 0.18,                                             // S のとき、画面がまっ暗になるフリーズの割合
   };
   const chance = x => Math.random() < x;
@@ -481,7 +483,7 @@
   }
   function fxPlan(p) {
     const lv = { S: 5, A: 4, B: 3, C: 2 }[gradeOf(p.ov)[1]] || 1;
-    const P = { lv, cut: null, step: 0, rb: false, crowd: false, again: 0, pk: false, freeze: false };
+    const P = { lv, cut: null, step: 0, rb: false, crowd: false, again: 0, pk: false, pkMode: null, freeze: false };
     if (lv === 5 && chance(FXP.freeze)) P.freeze = true;
     else {
       if (chance(FXP.yokoku[lv])) {
@@ -491,6 +493,7 @@
         if (k === "crowd") P.crowd = true;
       }
       P.pk = chance(FXP.pk[lv] || 0);
+      if (P.pk) P.pkMode = lv >= 4 ? (chance(FXP.pkRevive) ? "revive" : "goal") : "save";
       if (!P.pk && chance(FXP.again[lv])) P.again = lv === 5 ? (chance(0.5) ? 3 : 2) : lv === 4 ? (chance(0.6) ? 2 : 1) : 1;
     }
     if (DEMO && FXF) { Object.assign(P, FXF); FXF = null; }
@@ -556,22 +559,37 @@
       await sleep(k === n - 1 ? 600 : 480);
     }
   }
-  // PK 対決(A 以上のリーチ: スカウトした選手が PK をける。A 以上のときだけなので、かならず決まる)
+  // PK 勝負(リーチで、スカウトした選手が PK をける)。A 以上なら決まる(ときどき いったん止められて、こぼれ球を押しこむ)。
+  // B・C はキーパーに止められる。はじまりは赤(どちらになるか わからない)。決まったときだけ 金・虹
   const KEEPER = `<svg viewBox="0 0 60 80" aria-hidden="true"><path d="M19 29L7 11M41 29L53 11" stroke="#ffcc00" stroke-width="8" stroke-linecap="round"/><circle cx="6" cy="9" r="6" fill="#fff" stroke="#9aa" stroke-width="1.5"/><circle cx="54" cy="9" r="6" fill="#fff" stroke="#9aa" stroke-width="1.5"/><path d="M25 52L22 76M35 52L38 76" stroke="#1d2b4f" stroke-width="9" stroke-linecap="round"/><rect x="16" y="24" width="28" height="31" rx="9" fill="#ffcc00"/><circle cx="30" cy="13" r="9" fill="#ffd9b3"/></svg>`;
   const GOAL = `<svg class="pk-goal" viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true"><defs><pattern id="pknet" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 0L12 12M12 0L0 12" stroke="rgba(255,255,255,.4)" stroke-width="1"/></pattern></defs><rect x="6" y="6" width="288" height="114" fill="url(#pknet)"/><path d="M6 120V6H294V120" fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round"/></svg>`;
-  async function fxPK(lv) {
+  async function fxPK(lv, mode) {
+    mode = lv >= 4 ? (mode === "revive" ? "revive" : "goal") : "save";   // うそをつかない: A 以上だけ決まる
     const side = chance(0.5) ? 1 : -1, rb = lv === 5;
     const el = mk("pk", `<div class="pk-dim"></div><div class="pk-field">${GOAL}<div class="pk-keeper">${KEEPER}</div><div class="pk-ball">⚽</div></div>`);
     const f = el.querySelector(".pk-field"), ball = el.querySelector(".pk-ball"), kp = el.querySelector(".pk-keeper");
-    void el.offsetWidth; el.classList.add("go"); SFX.whistle(); edge(rb ? "rainbow" : "gold");
+    void el.offsetWidth; el.classList.add("go"); SFX.whistle(); edge(rb && chance(0.5) ? "rainbow" : "red");   // 虹は S だけ
     await bigText("PK勝負!", "red", 950);
-    const fw = f.clientWidth, fh = f.clientHeight;
-    ball.style.setProperty("--bx", Math.round(side * fw * 0.3) + "px"); ball.style.setProperty("--by", Math.round(-fh * 0.6) + "px");
-    kp.style.setProperty("--kx", Math.round(-side * fw * 0.2) + "px"); kp.style.setProperty("--kr", -side * 75 + "deg");
+    const fw = f.clientWidth, fh = f.clientHeight, px = v => Math.round(v) + "px", stop = mode !== "goal";   // stop: キーパーが よんで 止める
+    ball.style.setProperty("--bx", px(side * fw * (stop ? 0.2 : 0.3))); ball.style.setProperty("--by", px(-fh * (stop ? 0.5 : 0.6)));
+    kp.style.setProperty("--kx", px((stop ? side : -side) * fw * 0.2)); kp.style.setProperty("--kr", (stop ? side : -side) * 75 + "deg");
     el.classList.add("kick"); SFX.kick();
     await sleep(380);
+    if (stop) {
+      // キーパーが はじく(revive のときは前に こぼれる)
+      const rv = mode === "revive";
+      ball.style.setProperty("--sx", px(side * fw * (rv ? 0.1 : 0.46))); ball.style.setProperty("--sy", px(-fh * (rv ? 0.16 : 0.04)));
+      el.classList.add("save"); SFX.save(); shake();
+      const [kx, ky] = center(kp); burst(kx, ky, 26, ["#ffffff", "#8ec5ff"], 9);
+      await bigText("止められた…!", "blue", 800);   // こぼれ球で決まるときも 同じ文字(ここでは まだ わからない)
+      if (!rv) { await sleep(400); el.classList.add("out"); await sleep(260); el.remove(); return; }
+      await bigText("こぼれ球!", "red", 650);
+      ball.style.setProperty("--b2x", px(-side * fw * 0.28)); ball.style.setProperty("--b2y", px(-fh * 0.6));
+      el.classList.add("kick2"); SFX.kick();
+      await sleep(320);
+    }
     el.classList.add("goal"); const [x, y] = center(ball);
-    flash(rb ? "rainbow" : "gold"); burst(x, y, 90, rb ? RAINBOW : GOLDS, 16); shake(true); SFX.goal();
+    flash(rb ? "rainbow" : "gold"); edge(rb ? "rainbow" : "gold"); burst(x, y, 90, rb ? RAINBOW : GOLDS, 16); shake(true); SFX.goal();
     await bigText("ゴーーール!!", rb ? "rainbow" : "gold", 1000);
     el.classList.add("out"); await sleep(260); el.remove();
   }
@@ -643,7 +661,7 @@
       const reach = P.pk || p.abil.slice(0, LAST).reduce((x, y) => x + y, 0) / LAST >= 76;
       if (reach) {
         reels[LAST].classList.add("reach"); SFX.reach(); bigText("リーチ!!", "red", 900);
-        if (P.pk) { await sleep(950); await fxPK(P.lv); } else await sleep(1700);
+        if (P.pk) { await sleep(950); await fxPK(P.lv, P.pkMode); } else await sleep(1700);
       } else await sleep(600);
       if (P.again) await fxAgain(LAST, P.again, p.abil[LAST], spinReel, stopAt);
       stopReel(LAST); reels[LAST].classList.remove("reach");
@@ -964,7 +982,7 @@
         <li>3問全部いっぱつ正解なら <b>ボーナスコイン</b>(金や虹が出やすい)で ルーレット+1回！</li>
         <li>いっぱつ正解で <b>スカウト力 +3</b>、ヒントを見て正解で +1。スカウト力が上がるほど、ルーレットで強い選手が来るようになる！ さいしょは弱い選手ばかりだけど、算数をがんばるほど だんだん強くなる。</li>
         <li>答えのあとに「<b>今日のワザ</b>」が出る。きろくの<b>ワザ図鑑</b>で、8つのワザ(考え方)をきたえよう。</li>
-        <li><b>ドパルーレット</b>:いちばん弱い選手が自動でえらばれる(ほかの選手をタップしてかえてもOK)。強い選手が出たら<b>自動で入れかえ</b>、弱かったらそのまま。 能力は5つ(シュート・ドリブル・パス・守備・フィジカル。GK はセーブ・はんのう・キック・パス・フィジカル)で、5つの平均が「総合」。 予告ランプが<span style="color:#ff5252">赤</span>・<span style="color:#ffc400">金</span>・<span class="rainbow-txt">虹</span>なら期待大！<br>
+        <li><b>ドパルーレット</b>:いちばん弱い選手が自動でえらばれる(ほかの選手をタップしてかえてもOK)。強い選手が出たら<b>自動で入れかえ</b>、弱かったらそのまま。 能力は5つ(シュート・ドリブル・パス・守備・フィジカル。GK はセーブ・はんのう・キック・パス・フィジカル)で、5つの平均が「総合」。 <b>PK勝負</b>は、決まれば A 以上！ キーパーに止められたら ざんねん…。 予告ランプが<span style="color:#ff5252">赤</span>・<span style="color:#ffc400">金</span>・<span class="rainbow-txt">虹</span>なら期待大！<br>
           まわす前に<b>ボタンが光る</b>・<b>監督のカットイン</b>・<b>ステップアップ</b>・<b>もう一丁!</b>・<b>PK勝負</b>・画面がまっ暗になる<b>フリーズ</b>…が出たらチャンス！
           <span style="color:#ffc400">金色</span>が出たら A か S、<span class="rainbow-txt">虹色</span>が出たら S 確定！ <span style="color:#ff5252">赤</span>はハズレることもある。</li>
         <li>8人制(GK1・DF3・MF3・FW1)、前半15分・後半15分。8人の総合を たした数が「<b>チーム力</b>(合計)」。試合の前に、あいての選手の強さと合計も見られる。 合計が大きいほうが勝ちやすいけど、「<b>きょうの調子</b>」(合計に たされる数。試合ごとに かわる)しだいで 負けることも…！ さいごまで ハラハラ！</li>
