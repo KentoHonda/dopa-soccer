@@ -41,7 +41,7 @@
     let g = `<polygon points="${pts}" fill="#e7f0ff"/>`;
     for (let i = 0; i <= W; i++) g += `<line x1="${X(i)}" y1="${Y(0)}" x2="${X(i)}" y2="${Y(H)}" stroke="#c9d3ec" stroke-width="1"/>`;
     for (let j = 0; j <= H; j++) g += `<line x1="${X(0)}" y1="${Y(j)}" x2="${X(W)}" y2="${Y(j)}" stroke="#c9d3ec" stroke-width="1"/>`;
-    g += `<polygon points="${pts}" fill="none" stroke="#1d2b4f" stroke-width="3"/><text x="${X(0.5)}" y="${Y(H) + 17}" font-size="12" font-weight="800" text-anchor="middle" fill="#c0392b">1cm</text>`;
+    g += `<polygon points="${pts}" fill="none" stroke="#1d2b4f" stroke-width="3"/><text x="${X(0.5)}" y="${Y(H) + 17}" font-size="13" font-weight="800" text-anchor="middle" fill="#c0392b">1cm</text>`;
     return SV(X(W) + p, Y(H) + 24, g, Math.min((X(W) + p) * 1.3, 320));
   }
   function figSq2(a) {
@@ -182,7 +182,7 @@
     let g = `<rect x="${p}" y="${p}" width="${w}" height="${h}" fill="#fff8e1" stroke="#1d2b4f" stroke-width="2.5"/>`;
     const dash = (x1, y1, x2, y2) => `<line x1="${p + x1}" y1="${p + y1}" x2="${p + x2}" y2="${p + y2}" stroke="#c0392b" stroke-width="2.5" stroke-dasharray="6 4"/>`;
     if (open) { g += dash(S / 2, 0, S / 2, S); if (folds === 2) g += dash(0, S / 2, S, S / 2); }
-    else { g += dash(w, 0, w, h) + `<text x="${p + w + 5}" y="${p + 14}" font-size="12" font-weight="800" fill="#c0392b">おり目</text>`; if (folds === 2) g += dash(0, h, w, h); }
+    else { g += dash(w, 0, w, h) + `<text x="${p + w + 5}" y="${p + 14}" font-size="13" font-weight="800" fill="#c0392b">おり目</text>`; if (folds === 2) g += dash(0, h, w, h); }
     mir.forEach(([x, y]) => g += `<circle cx="${p + x}" cy="${p + y}" r="6" fill="#1d2b4f"/>`);
     return SV(p + w + (open ? p : 50), p + h + p, g, open ? 150 : 170);
   }

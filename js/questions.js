@@ -38,7 +38,9 @@
   }
 
   /* ---------- 図(SVG) ---------- */
-  const SV = (w, h, body, maxw) => `<svg class="fig" viewBox="0 0 ${w} ${h}" style="max-width:${maxw || w}px" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+  // 文字が入っている図は 1.25 倍の大きさで見せる(図の中の文字を読みやすく。画面がせまければ はばに合わせる)。文字のない図は そのまま
+  const FIG_K = 1.25;
+  const SV = (w, h, body, maxw) => `<svg class="fig" viewBox="0 0 ${w} ${h}" style="max-width:${Math.round((maxw || w) * (/<text/.test(body) ? FIG_K : 1))}px" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
   function figGrid(r, c) {
     const s = 34, p = 6, w = c * s + p * 2, h = r * s + p * 2; let b = "";
     for (let i = 0; i <= r; i++) b += `<line x1="${p}" y1="${p + i * s}" x2="${p + c * s}" y2="${p + i * s}" />`;
@@ -64,8 +66,8 @@
     const sc = Math.min(16, 220 / A), p = 10, W = A * sc, H = B * sc, x0 = (A - u) / 2 * sc, x1 = x0 + u * sc, dv = v * sc;
     const d = `M${p} ${p} L${p + x0} ${p} L${p + x0} ${p + dv} L${p + x1} ${p + dv} L${p + x1} ${p} L${p + W} ${p} L${p + W} ${p + H} L${p} ${p + H} Z`;
     return SV(W + p * 2, H + p * 2, `<path d="${d}" fill="#e7f0ff" stroke="#1d2b4f" stroke-width="2.5"/>
-      <text x="${p + W / 2}" y="${p + dv / 2 + 5}" font-size="12" text-anchor="middle" fill="#c0392b">${u}cm</text>
-      <text x="${p + x1 + 4}" y="${p + dv / 2 + 4}" font-size="12" fill="#c0392b">${v}cm</text>`, 260);
+      <text x="${p + W / 2}" y="${p + dv / 2 + 5}" font-size="13" text-anchor="middle" fill="#c0392b">${u}cm</text>
+      <text x="${p + x1 + 4}" y="${p + dv / 2 + 4}" font-size="13" fill="#c0392b">${v}cm</text>`, 260);
   }
   function figMatch(n, rows) {
     const s = 30, p = 8, W = n * s + p * 2, H = rows * s + p * 2; let b = "";
@@ -1430,7 +1432,7 @@
   function figHimoOpen(L, cuts, pcs) {
     const w = 300, s = w / L, p = 14; let b = `<line x1="${p}" y1="16" x2="${p + w}" y2="16" stroke="#c47a2c" stroke-width="4" stroke-linecap="round"/>`, x = 0;
     cuts.forEach(c => b += `<line x1="${p + c * s}" y1="6" x2="${p + c * s}" y2="26" stroke="#c0392b" stroke-width="2"/>`);
-    pcs.forEach(v => { b += `<text x="${p + (x + v / 2) * s}" y="40" font-size="12" font-weight="700" text-anchor="middle" fill="#1d2b4f">${v}</text>`; x += v; });
+    pcs.forEach(v => { b += `<text x="${p + (x + v / 2) * s}" y="40" font-size="13" font-weight="700" text-anchor="middle" fill="#1d2b4f">${v}</text>`; x += v; });
     return SV(w + 2 * p, 46, b, 340);
   }
   function himo(lv) {
@@ -1618,7 +1620,7 @@
     figs.forEach((g, k) => {
       const oy = 6 + H - g.h;
       b += g.d.map(([i, j]) => `<circle cx="${x + i * s + s / 2}" cy="${oy + j * s + s / 2}" r="4.6" fill="#1d2b4f"/>`).join("");
-      b += `<text x="${x + g.w / 2}" y="${H + 24}" font-size="12" font-weight="700" text-anchor="middle" fill="#5a6380">${k + 1}番目</text>`;
+      b += `<text x="${x + g.w / 2}" y="${H + 24}" font-size="13" font-weight="700" text-anchor="middle" fill="#5a6380">${k + 1}番目</text>`;
       x += g.w + gap;
     });
     return SV(x - gap + 10, H + 30, b, Math.min((x - gap + 10) * 1.45, 380));

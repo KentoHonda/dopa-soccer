@@ -201,9 +201,11 @@
   const hm = (h, m) => `${h}時${m === 0 ? "ちょうど" : m + "分"}`;
   function figTimeLine(h, m1, m2) {   // h時m1分 → (h+1)時 → (h+1)時m2分
     const W = 340, y = 46, x0 = 30, x2 = W - 30, x1 = x0 + (x2 - x0) * (60 - m1) / (60 - m1 + m2);
-    const tk = (x, t) => `<line x1="${x}" y1="${y - 9}" x2="${x}" y2="${y + 9}" stroke="#1d2b4f" stroke-width="2.5"/><text x="${x}" y="${y + 27}" font-size="13" font-weight="800" text-anchor="middle" fill="#1d2b4f">${t}</text>`;
+    // 目もりの間が せまいときは、まん中の時こくを 1だん下に書く(となりの時こくと 字が重ならないように)
+    const low = Math.min(x1 - x0, x2 - x1) < 72 ? 20 : 0;
+    const tk = (x, t, dy = 0) => `<line x1="${x}" y1="${y - 9}" x2="${x}" y2="${y + 9}" stroke="#1d2b4f" stroke-width="2.5"/>` + (dy ? `<line x1="${x}" y1="${y + 11}" x2="${x}" y2="${y + 14 + dy}" stroke="#8a97b8" stroke-width="1.5" stroke-dasharray="3 3"/>` : "") + `<text x="${x}" y="${y + 27 + dy}" font-size="13" font-weight="800" text-anchor="middle" fill="#1d2b4f">${t}</text>`;
     const arc = (a, b) => `<path d="M${a + 3} ${y - 12} Q${(a + b) / 2} ${y - 34} ${b - 3} ${y - 12}" fill="none" stroke="#c0392b" stroke-width="2"/><text x="${(a + b) / 2}" y="${y - 28}" font-size="13" font-weight="800" text-anchor="middle" fill="#c0392b">?分</text>`;
-    return SV(W, y + 36, `<line x1="${x0}" y1="${y}" x2="${x2}" y2="${y}" stroke="#2b6cff" stroke-width="4"/>${tk(x0, hm(h, m1))}${tk(x1, hm(h + 1, 0))}${tk(x2, hm(h + 1, m2))}${arc(x0, x1)}${arc(x1, x2)}`, 380);
+    return SV(W, y + 36 + low, `<line x1="${x0}" y1="${y}" x2="${x2}" y2="${y}" stroke="#2b6cff" stroke-width="4"/>${tk(x0, hm(h, m1))}${tk(x1, hm(h + 1, 0), low)}${tk(x2, hm(h + 1, m2))}${arc(x0, x1)}${arc(x1, x2)}`, 380);
   }
   reg("時間と時こく", [1, 2], (lv, kind) => {
     const G = "時間と時こく";

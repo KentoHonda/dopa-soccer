@@ -190,7 +190,12 @@
     }
     raf = parts.length ? requestAnimationFrame(step) : 0; if (!raf) cx.clearRect(0, 0, cv.width, cv.height);
   }
-  function flash(kind) { const f = $("flash"); f.className = "flash " + kind; void f.offsetWidth; f.classList.add("on"); }
+  // 画面の光(ふちが うすく光るだけ)。0.6秒より短い間かくでは光らせない(チカチカ防止)
+  let lastFlash = 0;
+  function flash(kind) {
+    const now = performance.now(); if (now - lastFlash < 600) return; lastFlash = now;
+    const f = $("flash"); f.className = "flash " + kind; void f.offsetWidth; f.classList.add("on");
+  }
   // 画面のふちが光る(red / gold / rainbow)。空で消す
   function edge(c) { $("edge").className = "edge" + (c ? " on " + c : ""); }
   // 画面がゆれる(big で長く)
@@ -372,11 +377,24 @@
     if (window.Memo) Memo.clear();   // 新しい問題になったらノートを白紙に
     $("quiz-main").scrollTop = 0;
     $("q-genre").textContent = q.genre; $("q-level").textContent = STEP_NAME[lv] + " " + "★".repeat(lv) + "☆".repeat(3 - lv); $("q-level").className = "q-level lv" + lv;
-    $("q-text").innerHTML = q.html; $("q-fig").innerHTML = q.fig;
+    $("q-text").innerHTML = q.html; $("q-fig").innerHTML = q.fig; fitWide($("q-fig"));
     $("q-choices").innerHTML = q.choices.map((c, i) => `<button class="choice${q.rich ? " rich" : ""}" data-i="${i}"><span class="cn">${"①②③④⑤⑥"[i]}</span>${q.rich ? c : esc(c)}</button>`).join("");
     $("q-hint").innerHTML = ""; $("q-hint").classList.add("hidden");
     $("q-choices").querySelectorAll(".choice").forEach(b => b.addEventListener("click", () => answer(+b.dataset.i)));
   }
+  // 図が らんの はばより広いときは、はみ出さないように ちぢめて見せる(横スクロールさせない)
+  function fitWide(box) {
+    if (!box) return;
+    [...box.children].forEach(el => { el.style.zoom = ""; const w = el.scrollWidth, cw = box.clientWidth; if (cw > 0 && w > cw + 1) el.style.zoom = String(Math.max(0.6, (cw - 2) / w)); });
+  }
+  // 横向きで 問題が長いとき(選択肢が らんの下に かくれるとき)は「↓ 下に つづきが あるよ」を出す
+  function qMore() {
+    const m = $("quiz-main"), el = $("q-more"); if (!m || !el) return;
+    el.classList.toggle("hidden", m.scrollHeight - m.clientHeight - m.scrollTop < 30);
+  }
+  $("quiz-main").addEventListener("scroll", qMore, { passive: true });
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => qMore()); ["quiz-main", "quiz-card", "quiz-result"].forEach(id => ro.observe($(id))); }
+  addEventListener("resize", () => { if (!$("s-quiz").classList.contains("hidden")) { fitWide($("q-fig")); qMore(); } });
   const HINT_MAX = 2;   // まちがえても、ヒントを見て あと2回まで答えなおせる
   function answer(i) {
     const q = QZ.q, ok = i === q.answer;
@@ -413,6 +431,7 @@
       const w = q.waza, tip = w ? `<div class="qr-tip waza-tip"><b>${w.icon} 今日のワザ「${w.name}」</b>${first ? `<span class="waza-up">ワザ図鑑 ${S.waza[w.name]}回目！</span>` : ""}<br>${q.tip}</div>`
         : q.tip ? `<div class="qr-tip"><b>💡コツ</b> ${q.tip}</div>` : "";
       $("qr-explain").innerHTML = `<div class="qr-ans">こたえ: <b>${q.rich ? q.choices[q.answer] : esc(q.choices[q.answer])}</b></div><div class="qr-how">${q.explain}</div>${tip}`;
+      fitWide($("qr-explain").querySelector(".qr-how") || $("qr-explain"));
       $("btn-qnext").textContent = QZ.i + 1 < QZ.n ? `つぎは ${STEP_NAME[QZ.lv + 1]} ▶` : "ドパルーレットへ ▶";
       $("quiz-result").classList.remove("hidden");
       $("quiz-result").scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -635,7 +654,8 @@
       SFX.off(); reels.forEach((r, i) => { clearInterval(timers[i]); on[i] = false; });
       const b = mk("blackout"); void b.offsetWidth; b.classList.add("on");
       await sleep(1700);
-      b.remove(); flash("rainbow"); SFX.boom(); shake(true); edge("rainbow"); confetti(140, true);
+      b.classList.remove("on"); flash("rainbow"); SFX.boom(); shake(true); edge("rainbow"); confetti(140, true);   // まっ暗から ふわっと もどす
+      setTimeout(() => b.remove(), 400);
       lamp.className = "slot-lamp rainbow"; $("slot-lamp-txt").textContent = LAMP_TXT.rainbow;
       REELS.forEach(i => stopReel(i, true)); SFX.jackpot();
       await bigText("覚醒!!<br><small>5つ同時ストップ!</small>", "rainbow", 1500);
@@ -1024,7 +1044,7 @@
   sb.onclick = () => { S.sound = !S.sound; sb.textContent = S.sound ? "🔊" : "🔇"; save(); if (S.sound) SFX.good(); };
 
   title();
-  window.__dopa = { S: () => S, QZ: () => QZ, Q, rollPlayer, teamPower, teamSum };   // 動作確認用
+  window.__dopa = { S: () => S, QZ: () => QZ, Q, rollPlayer, teamPower, teamSum, fitWide, qMore };   // 動作確認用
   // 動作確認用(?demo のときだけ): 例 __dopa.force({ tier: 6, btn: "rainbow", plan: { freeze: true } })
   if (DEMO) window.__dopa.force = o => {
     FXF = o.plan || null; const tk = S.run && S.run.tickets[S.run.tIdx];

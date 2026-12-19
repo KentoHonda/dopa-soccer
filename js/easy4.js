@@ -12,7 +12,7 @@
   // えだ分かれの図。rows: [{ r: 左の字, c: 右の字のならび(null なら「?」1つ) }]
   function figTree(rows, head) {
     const lh = 28, x1 = 40, x2 = 132; let y = head ? 26 : 6, g = "";
-    if (head) g += tx(x1, 12, head[0], { sz: 12, col: "#5a6380" }) + tx(x2, 12, head[1], { sz: 12, col: "#5a6380" });
+    if (head) g += tx(x1, 12, head[0], { sz: 13, col: "#5a6380" }) + tx(x2, 12, head[1], { sz: 13, col: "#5a6380" });
     rows.forEach(({ r, c }) => {
       const lf = c || ["?"], ym = y + (lf.length - 1) * lh / 2 + lh / 2;
       g += tx(x1, ym, r);
@@ -148,7 +148,7 @@
     let g = `<circle cx="112" cy="84" r="62" fill="#2b6cff" fill-opacity=".1" stroke="#2b6cff" stroke-width="2.5"/><circle cx="188" cy="84" r="62" fill="#e8402e" fill-opacity=".1" stroke="#e8402e" stroke-width="2.5"/>`;
     g += tx(78, 12, nA, { sz: 13, col: "#2b6cff" }) + tx(222, 12, nB, { sz: 13, col: "#c0392b" });
     const v = (X, t) => t === "" ? "" : tx(X, 88, t, { sz: 18, col: t === "?" ? "#c0392b" : "#1d2b4f" });
-    g += v(84, x) + v(150, y) + v(216, z) + tx(150, 156, "まん中は りょうほう すきな人", { sz: 11, col: "#5a6380" });
+    g += v(84, x) + v(150, y) + v(216, z) + tx(150, 156, "まん中は りょうほう すきな人", { sz: 13, col: "#5a6380" });
     return SV(300, 166, g, 300);
   }
   reg("集合", [1, 2], lv => {
