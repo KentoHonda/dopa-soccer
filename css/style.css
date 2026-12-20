@@ -184,6 +184,27 @@ b { font-weight: 900; }
 .roul-msg { text-align: center; font-weight: 900; font-size: 19px; min-height: 58px; display: flex; align-items: center; justify-content: center; }   /* 2行ぶん とっておく(高さが かわらない) */ .roul-msg small { font-size: 17px; }
 .roul-msg b { color: var(--gold); }
 .slot { background: linear-gradient(180deg, #2a1240, #150a26); border: 3px solid #ffb300; border-radius: 18px; padding: 12px; margin: 10px 0; box-shadow: 0 0 24px rgba(255,180,0,.25), inset 0 0 30px rgba(0,0,0,.6); }
+/* リフティング(ボールを 足で ポンポン。回数で 色が かわる。リールが すけないように ぬりつぶす) */
+.lift { position: absolute; inset: 0; z-index: 3; border-radius: 15px; overflow: hidden; background: linear-gradient(180deg, #1a0f33 0%, #143a22 55%, #1f6a33 100%); animation: fadein .15s; }
+.lift.out { opacity: 0; transition: opacity .24s; }
+.lift::after { content: ""; position: absolute; left: 3%; right: 3%; top: var(--gy, calc(100% - 11px)); height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .35); }   /* 地面の線 */
+.lift.rb { box-shadow: inset 0 0 0 3px #fff, inset 0 0 18px rgba(255, 255, 255, .5); }
+.lf-cnt { position: absolute; left: 0; right: 0; top: 6px; text-align: center; font-weight: 900; font-size: 24px; line-height: 1.2; color: #fff; -webkit-text-stroke: 1.5px #000; text-shadow: 0 3px 0 #000; }
+.lf-cnt.pop { animation: popin .25s; }
+.lf-cnt.c-blue { color: #5cc0ff; } .lf-cnt.c-green { color: #3ee58e; } .lf-cnt.c-red { color: #ff5a6e; } .lf-cnt.c-gold { color: #ffd23c; } .lf-cnt.lost { color: #8ec5ff; }
+.lf-cnt.c-rainbow { background: linear-gradient(90deg, #ff4d4d, #ffb020, #ffe14d, #4dff88, #4dc3ff, #8a5cff); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-stroke: 0; text-shadow: none; filter: drop-shadow(0 3px 0 #000); }
+.lf-ball { position: absolute; left: 50%; top: calc(var(--gy, 100%) - 79px); width: 50px; height: 50px; margin-left: -25px; }
+.lf-ball svg { display: block; width: 100%; height: 100%; }
+.lf-ball.fall { transition: transform .55s ease-in, opacity .55s; transform: translate(110px, 30px) rotate(240deg); opacity: 0; }   /* ポロッ */
+.lf-foot { position: absolute; left: 50%; top: calc(var(--gy, 100%) - 35px); width: 64px; margin-left: -46px; transform-origin: 15% 85%; }
+.lf-foot svg { display: block; width: 100%; }
+/* ドパボールの おうえん(ランプから とび出して リールの上を ぴょんぴょん) */
+.ouen { position: absolute; left: 0; top: 0; z-index: 4; width: 52px; height: 52px; pointer-events: none; }
+.ou-ball svg { display: block; width: 52px; height: 52px; overflow: visible; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .35)); }
+.ou-say { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); white-space: nowrap; padding: 3px 12px; border-radius: 14px; background: #fff; color: #2a1d4a;
+  font-weight: 900; font-size: 17px; line-height: 1.3; box-shadow: 0 3px 0 rgba(0, 0, 0, .3); }
+.ou-say::after { content: ""; position: absolute; left: 50%; top: 100%; margin-left: -6px; border: 6px solid transparent; border-top-color: #fff; }
+.lp-ball.away { visibility: hidden; }   /* おうえんで とび出している間 */
 /* 予告ランプ: 左に マスコット「ドパボール」(段より大きく、上下に すこし はみ出す。段の高さは 前と同じ)、右に 光るカプセル。ためる → 光る(出し方 4つ) → ときどき「なんども タップ!」・ランクアップ・ざんねん */
 .slot-lamp { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; width: min(100%, 440px); height: 44px; margin: 0 auto 10px;
   touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }

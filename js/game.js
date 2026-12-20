@@ -33,7 +33,8 @@
     w[6] += SCOUT.jp[coin];   // オレンジ・赤・レインボーコインには、ごくまれに大当たり(S)
     return w;
   }
-  // 予告ランプの色(当たり帯ごとの出やすさ)。赤でもハズレることがあるのがドパ。金は A 以上(当たり帯5〜)、虹は S(当たり帯6)だけ
+  // 予告ランプの色(当たり帯ごとの出やすさ)。赤でもハズレることがあるのがドパ。金は A 以上(当たり帯5〜)、虹は S(当たり帯6)だけ。
+  // ここの当たり帯は 演出の強さ(fxTier。いまの選手より ランクが上なら 上がる)
   const LAMP = [
     [["blue", 80], ["green", 18], ["red", 2]],
     [["blue", 70], ["green", 25], ["red", 5]],
@@ -53,10 +54,14 @@
     rainbow: ["確定!!!", "伝説の 予感…!!", "虹が 出たーー!!", "大物 確定!!"],
   };
   const LAMP_IDLE = ["どの色に 光るかな?", "まわして 起こしてね", "強い選手 来い!"];   // まわす前
-  // けっかが出たときの ドパボールの ひとこと(ランクごと)
+  // けっかが出たときの ドパボールの ひとこと。入れかわったら(強くなったら) お祝い、そのままでも 前向きに(「ドンマイ」は 言わない)。{d} は ふえた数
   const LAMP_RES = {
     S: ["レジェンド なかま入り!!", "とんでもない 選手だ!!"], A: ["スーパー選手 来たー!!", "すごすぎる!!"], B: ["ナイス 選手!", "いいね いいね!"],
-    C: ["まずまず!", "なかなか やるね!"], D: ["つぎに 期待!", "おしい!"], E: ["ドンマイ! つぎ つぎ!", "まだまだ これから!"], F: ["ドンマイ! つぎ つぎ!", "つぎこそ!"], G: ["ドンマイ!"],
+    up: ["パワーアップ! +{d}", "強くなった! +{d}", "やったね! +{d}", "チーム力 +{d}!"],   // C 以下で 入れかわった
+    big: ["大当たり!! +{d}", "ぐーんと 強くなった!"],                                     // B 以下でも ランクが2つ以上 上(A と同じ演出)のとき
+    same: ["同じ 強さだ!", "いい勝負!"],                                                   // 同じ 総合(そのまま)
+    keep: ["いまの選手が 強い!", "チームは 強いまま!", "つぎも 楽しみ!", "算数で 強くなろう!"],   // いまの選手のほうが強い(そのまま)
+    keepHi: ["どっちも すごい!", "強い選手が そろってる!"],                                // A・S が来たけど いまの選手のほうが強い
   };
   const LAMP_POKE = ["ふあ〜… まわしてね", "えへへ", "強い選手 つれてくるよ!", "ドパーッと いこう!", "くすぐったい!"];   // まわしていない間に ドパボールを タップ
   // 予告ランプの見せ方の出やすさ。lv: けっかの段(S=5 A=4 B=3 C=2 それより下=1)。さいごの色は LAMP(当たり帯ごと)で決まる
@@ -64,11 +69,11 @@
   const LFX = {
     sty: { 1: { pop: 5, type: 3, signal: 1, crack: 1 }, 2: { pop: 3, type: 3, signal: 2, crack: 2 }, 3: { pop: 2, type: 2, signal: 3, crack: 3 },
       4: { pop: 1, type: 2, signal: 3, crack: 4 }, 5: { pop: 1, type: 1, signal: 3, crack: 5 } },   // 出し方(パッ・左から ぬられる・信号・カプセル)
-    long: { 1: 0.08, 2: 0.15, 3: 0.25, 4: 0.4, 5: 0.5 },      // 長く ためてから 光る
-    up: { green: 0.2, red: 0.3, gold: 0.45, rainbow: 0.55 },  // さいごの色ごと: 下の色から ランクアップして見せる割合
+    long: { 1: 0.12, 2: 0.15, 3: 0.25, 4: 0.4, 5: 0.5 },      // 長く ためてから 光る
+    up: { green: 0.3, red: 0.3, gold: 0.45, rainbow: 0.55 },  // さいごの色ごと: 下の色から ランクアップして見せる割合
     up2: 0.4,                                                 // そのうち 2段 上がる割合(赤から上)
-    tease: { blue: 0.06, green: 0.08 },                       // 上がりそうで 上がらない(ざんねん)
-    tap: { up: 0.35, tease: 0.5 },                            // ランクアップ・ざんねん の前に「ランプを なんども タップ!」が出る割合
+    tease: { blue: 0.12, green: 0.14 },                       // 上がりそうで 上がらない(ざんねん)
+    tap: { up: 0.35, tease: 0.6 },                            // ランクアップ・ざんねん の前に「ランプを なんども タップ!」が出る割合
     prem: 0.25,                                               // 虹のうち プレミア(レジェンド確定)になる割合
   };
 
@@ -187,6 +192,7 @@
     up: k => [784, 988, 1175, 1568, 2093].slice(0, 3 + k).forEach((f, i) => tone(f, 0.11, "square", 0.065, i * 0.05)),   // ランクアップ
     tease: () => { sweep(500, 1250, 0.4, "triangle", 0.05); sweep(1250, 260, 0.5, "triangle", 0.05, 0.42); },   // ヒュイーン…ヒュルル(ざんねん)
     tapT: n => tone(620 + n * 85, 0.05, "square", 0.05),   // タップ(たまるほど 高く)
+    pon: k => { tone(480 + k * 70, 0.07, "triangle", 0.09); noise(0.03, 0.12, 0, 1800); },   // ポン(リフティング・おうえん)
     // 試合のハラハラ
     roll: () => { for (let i = 0; i < 8; i++) tone(140 + i * 12, 0.05, "square", 0.05, i * 0.055); },   // シュート…(ドラムロール)
     heart: () => { tone(70, 0.12, "sine", 0.22); tone(60, 0.14, "sine", 0.18, 0.18); },              // ドクン(のこりわずか)
@@ -603,15 +609,16 @@
 
   /* ---------- ルーレットの見せ方(野球人生スロットの演出から) ----------
      起きるかどうかは結果で決める。期待度にうそをつかない: 金の見せ方は A 以上、虹の見せ方は S だけ。赤はハズレ(C)もある。
+     ここでの「A 以上」「C 以上」は 演出の強さ(fxTier): いまの選手より ランクが2つ以上 上なら A と同じ、1つ上なら C と同じ(F ばかりのチームに C が来たときなど)。虹は いつも S だけ。
      ボタンが光る / 画面のふちが光る・ゆれる / カットイン(監督・キャプテン・スカウト) / ステップアップ / 群れ / ボール落下 / ドリブル突破 /
      実況テロップ / シュートボタン / もう一丁 / PK 勝負・フリーキック / フリーズ / カードを溜めてめくる */
   const FXP = {
     btn: [0, 0, 0, 0.04, 0.12, 0.3, 0.45],                    // 当たり帯(0〜6)ごと: 押す前にボタンが光る割合
-    yokoku: { 1: 0.07, 2: 0.2, 3: 0.55, 4: 0.88, 5: 1 },      // 結果の段(S=5 A=4 B=3 C=2 それより下=1)ごと: リールの前に予告が出る割合
-    // 予告の見せ方(カットイン・ステップアップ・群れ・ボール落下・ドリブル突破 のどれか1つ)の出やすさ
-    kind: { 1: { step: 2, drop: 1, drib: 1 }, 2: { step: 3, cut: 2, drop: 2, drib: 2 }, 3: { step: 4, cut: 4, drop: 3, drib: 3 },
-      4: { step: 3, cut: 3, crowd: 3, drop: 2, drib: 3 }, 5: { step: 3, cut: 3, crowd: 3, drop: 2, drib: 3 } },
-    telop: { 1: 0.03, 2: 0.15, 3: 0.3, 4: 0.45, 5: 0.5 },     // リールが回っている間に、実況のテロップが出る割合
+    yokoku: { 1: 0.35, 2: 0.45, 3: 0.6, 4: 0.88, 5: 1 },      // 演出の段(S=5 A=4 B=3 C=2 それより下=1)ごと: リールの前に予告が出る割合(スカウト力が低くても 楽しめるように 段1でも 3割すこし)
+    // 予告の見せ方(カットイン・ステップアップ・群れ・ボール落下・ドリブル突破・リフティング・ドパボールの おうえん のどれか1つ)の出やすさ
+    kind: { 1: { step: 2, drop: 1, drib: 2, lift: 3, ouen: 2 }, 2: { step: 3, cut: 2, drop: 2, drib: 2, lift: 3, ouen: 1 }, 3: { step: 4, cut: 4, drop: 3, drib: 3, lift: 3, ouen: 1 },
+      4: { step: 3, cut: 3, crowd: 3, drop: 2, drib: 3, lift: 2, ouen: 1 }, 5: { step: 3, cut: 3, crowd: 3, drop: 2, drib: 3, lift: 2, ouen: 1 } },
+    telop: { 1: 0.15, 2: 0.25, 3: 0.3, 4: 0.45, 5: 0.5 },     // リールが回っている間に、実況のテロップが出る割合
     again: { 1: 0, 2: 0.06, 3: 0.2, 4: 0.3, 5: 0.4 },         // さいごのリールが「もう一丁!」で回り直す割合
     pk: { 2: 0.04, 3: 0.2, 4: 0.45, 5: 0.6 },                 // リーチで 勝負(PK か フリーキック)になる割合(A 以上は決まる。B・C は止められる)
     fk: 0.4,                                                  // 勝負のうち フリーキックになる割合(のこりは PK)
@@ -629,6 +636,8 @@
   const colorOf = (t, lv) => { const w = COLW[t][lv] || { white: 1 }; return Object.keys(w)[pickW(Object.values(w))]; };
   // ステップアップの枚数・ドリブル突破の人数(3=赤は C 以上、4=金は A 以上)
   const stepN = lv => lv === 5 ? 4 : lv === 4 ? (chance(0.7) ? 4 : 3) : lv === 3 ? (chance(0.6) ? 3 : 2) : lv === 2 ? 1 + pickW([3, 3, 1]) : ri(1, 2);
+  // リフティングの回数(3=青・4=緑。5=赤は C 以上、6=金は A 以上、8=虹は S だけ)
+  const liftN = lv => lv === 5 ? (chance(0.55) ? 8 : 6) : lv === 4 ? (chance(0.65) ? 6 : 5) : lv === 3 ? (chance(0.6) ? 5 : 4) : lv === 2 ? 3 + pickW([3, 3, 2]) : ri(2, 4);
   const avg4 = p => p.abil.slice(0, LAST).reduce((x, y) => x + y, 0) / LAST;   // さいご以外の4つの平均(76 以上でリーチ)
   let FXF = null;   // 動作確認用(?demo): 次の1回の見せ方を決め打ち
   // 次の1回の当たり帯を、押す前に決めておく(ボタンが光る見せ方のため)。セーブに残すので、やり直しても変わらない
@@ -639,10 +648,15 @@
     tk.btn = chance(FXP.btn[t]) ? (t === 6 ? (chance(0.75) ? "rainbow" : "gold") : t === 5 ? (chance(0.65) ? "gold" : "red") : "red") : null;
     save();
   }
-  function fxPlan(p) {
-    const lv = { S: 5, A: 4, B: 3, C: 2 }[gradeOf(p.ov)[1]] || 1;
-    const P = { lv, cut: null, who: null, step: 0, rb: false, crowd: false, drop: null, drib: 0, drb: false, telop: null,
-      again: 0, pk: false, fk: false, pkMode: null, push: null, freeze: false, lamp: null };
+  // 演出の強さ(当たり帯 0〜6 = F〜S)は、ランクと「いまの選手(o: くらべる相手)より ランクが いくつ上か」の 高いほう。
+  // チームが まだ弱くても 楽しめるように、F ばかりのチームに C が来たら、C ばかりのチームに A が来たのと 同じ演出にする:
+  // ランクが 1つ上なら C の演出(赤も出る)、2つ以上 上なら A の演出(金も出る)。虹は S だけ(ランクの差では 出ない)。o がないとき(テスト)は ランクだけ
+  const GT = { S: 6, A: 5, B: 4, C: 3, D: 2, E: 1 }, rankOf = ov => GT[(gradeOf(ov) || [])[1]] || 0;
+  const fxTier = (p, o) => { const t = rankOf(p.ov), up = o ? t - rankOf(o.ov) : 0; return t >= 6 ? 6 : Math.max(t, up >= 2 ? 5 : up === 1 ? 3 : 0); };
+  function fxPlan(p, o) {
+    const et = fxTier(p, o), lv = { 6: 5, 5: 4, 4: 3, 3: 2 }[et] || 1;   // et: 演出の強さ(当たり帯)。lv: 段(S=5 A=4 B=3 C=2 それより下=1)
+    const P = { lv, et, cut: null, who: null, step: 0, rb: false, crowd: false, drop: null, drib: 0, drb: false, telop: null,
+      again: 0, pk: false, fk: false, pkMode: null, push: null, freeze: false, lift: 0, ouen: false, lamp: null };
     if (lv === 5 && chance(FXP.freeze)) P.freeze = true;
     else {
       if (chance(FXP.yokoku[lv])) {
@@ -652,6 +666,8 @@
         if (k === "drib") { P.drib = stepN(lv); P.drb = lv === 5 && chance(0.6); }
         if (k === "crowd") P.crowd = true;
         if (k === "drop") P.drop = colorOf("drop", lv);
+        if (k === "lift") P.lift = liftN(lv);
+        if (k === "ouen") P.ouen = true;
       }
       if (chance(FXP.telop[lv])) P.telop = colorOf("telop", lv);
       P.pk = chance(FXP.pk[lv] || 0);
@@ -659,17 +675,17 @@
       if (!P.pk && chance(FXP.again[lv])) P.again = lv === 5 ? (chance(0.5) ? 3 : 2) : lv === 4 ? (chance(0.6) ? 2 : 1) : 1;
       if (!P.pk && avg4(p) >= 76 && chance(FXP.push[lv] || 0)) P.push = colorOf("push", lv);   // 勝負のないリーチで ときどき
     }
-    P.lamp = lampPlan(p, lv);   // 予告ランプ(フリーズのときは使わない)
+    P.lamp = lampPlan(p, lv, et);   // 予告ランプ(フリーズのときは使わない)
     if (DEMO && FXF) {
       const fl = FXF.lamp; Object.assign(P, FXF);
-      P.lamp = fl ? lampNorm(Object.assign({ tease: false, tap: false, long: false, prem: false, sty: "pop" }, fl)) : lampPlan(p, lv);   // 決め打ち(足りないところは うめる)
+      P.lamp = fl ? lampNorm(Object.assign({ tease: false, tap: false, long: false, prem: false, sty: "pop" }, fl)) : lampPlan(p, lv, et);   // 決め打ち(足りないところは うめる)
       FXF = null;
     }
     return P;
   }
   // 予告ランプの計画。さいごの色は LAMP どおり。ランクアップは、さいごの色より下の色から 1〜2段 上がって見せるだけ(とちゅうの色で うそをつかない)
-  function lampPlan(p, lv) {
-    const L = LAMP[p.tier] || LAMP[0], fin = L[pickW(L.map(x => x[1]))][0], fi = LORD.indexOf(fin), path = [fin];
+  function lampPlan(p, lv, et) {   // et: 演出の強さ(ないときは 当たり帯)
+    const L = LAMP[et != null ? et : p.tier] || LAMP[0], fin = L[pickW(L.map(x => x[1]))][0], fi = LORD.indexOf(fin), path = [fin];
     if (fi >= 1 && chance(LFX.up[fin] || 0)) {
       if (fi >= 2 && chance(LFX.up2)) { const mid = 1 + Math.floor(Math.random() * (fi - 1)); path.unshift(LORD[Math.floor(Math.random() * mid)], LORD[mid]); }
       else path.unshift(LORD[Math.floor(Math.random() * fi)]);
@@ -856,6 +872,60 @@
     }
     box.classList.add("out"); await rwait(240); box.remove();
   }
+  // リフティング(ボールを 足で ポンポン。回数で 色が かわる: 3回=青・4回=緑・5回=赤は C 以上・6回=金は A 以上・8回=虹は S だけ。4回までは さいごに ポロッ)
+  const SHOE = `<svg viewBox="0 0 64 34" aria-hidden="true"><path d="M5 25C5 16 11 9 20 9H31L41 16C50 17 59 20 59 26V29H5Z" fill="#2f7bff" stroke="#0d2a66" stroke-width="2.5" stroke-linejoin="round"/>` +
+    `<path d="M5 26.5H59" stroke="#fff" stroke-width="3"/><path d="M24 11L28 17M30 11L34 17" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>`;
+  const LIFT_COL = n => n >= 8 ? "rainbow" : n >= 6 ? "gold" : n === 5 ? "red" : n === 4 ? "green" : n === 3 ? "blue" : "white";
+  const LIFT_P = { white: ["#ffffff", "#cfd8ff"], blue: ["#5cc0ff", "#ffffff"], green: ["#3ee58e", "#ffffff"], red: REDS, gold: GOLDS, rainbow: RAINBOW };
+  async function fxLift(n) {
+    const box = mk("lift", `<div class="lf-cnt">リフティング!</div><div class="lf-ball">${ballSVG("white")}</div><div class="lf-foot">${SHOE}</div>`, $("slot"));
+    const cnt = box.querySelector(".lf-cnt"), ball = box.querySelector(".lf-ball"), foot = box.querySelector(".lf-foot"), F = FAST ? 0.15 : 1;
+    // 地面の高さ: ふつうは 枠の下。スマホの たて向きで 枠の下が 画面の下の ボタンに かくれているときは、見えている所の下に(足が かくれないように)
+    const br = box.getBoundingClientRect(), ab = $("act-bar").getBoundingClientRect(), bt = ab.height > 0 && ab.top > br.top ? ab.top : innerHeight;
+    const gy = Math.round(Math.max(120, Math.min(br.height, Math.min(innerHeight, bt) - br.top - 4) - 11));
+    box.style.setProperty("--gy", gy + "px");
+    const H = Math.round(Math.min(130, Math.max(40, gy - 115)));   // はねる高さ(上の 回数の文字に かからないように)
+    SFX.whistle(); await rwait(380);
+    for (let k = 1; k <= n && !RSKIP; k++) {
+      const c = LIFT_COL(k);
+      foot.animate([{ transform: "rotate(0)" }, { transform: "rotate(-18deg)", offset: 0.3 }, { transform: "rotate(0)" }], { duration: 260 * F });
+      ball.animate([{ transform: "translateY(0)", easing: "cubic-bezier(.2,.8,.4,1)" }, { transform: `translateY(-${H}px) rotate(180deg)`, offset: 0.5, easing: "cubic-bezier(.6,0,.8,.2)" },
+        { transform: "translateY(0) rotate(360deg)" }], { duration: 300 * F });
+      SFX.pon(k);
+      cnt.textContent = `${k}回${"!".repeat(Math.min(k, 3))}`; cnt.className = "lf-cnt c-" + c; void cnt.offsetWidth; cnt.classList.add("pop");
+      if (k >= 3) { const [x, y] = center(ball); burst(x, y, 6 + k * 4, LIFT_P[c], 5 + k); }
+      if (c === "red" && k === 5) edge("red");
+      if (c === "gold" && k === 6) { edge("gold"); shake(); }
+      if (c === "rainbow") { box.classList.add("rb"); flash("rainbow"); edge("rainbow"); SFX.lamp("rainbow"); }
+      await rwait(300);
+    }
+    if (!RSKIP) {
+      if (n <= 4) { ball.classList.add("fall"); cnt.textContent = "ポロッ…"; cnt.className = "lf-cnt lost pop"; SFX.steal(); await rwait(650); }
+      else {
+        const c = LIFT_COL(n); cnt.textContent = n >= 8 ? "神リフティング!!" : n >= 6 ? "すごい!!" : "ナイス!"; cnt.className = "lf-cnt pop c-" + c;
+        ball.animate([{ transform: "translateY(0)" }, { transform: `translateY(-${H + 30}px) scale(1.2)` }], { duration: 320 * F, fill: "forwards", easing: "ease-out" });
+        SFX.good(); const [x, y] = center(box); burst(x, y, c === "rainbow" ? 70 : c === "gold" ? 45 : 25, LIFT_P[c], 10);
+        await rwait(620);
+      }
+    }
+    box.classList.add("out"); await rwait(240); box.remove();
+  }
+  // ドパボールの おうえん(ランプの ドパボールが とび出して、リールの上を ぴょんぴょん。色なし: 期待度とは 関係ない にぎやかし)
+  const OUEN = ["がんばれー!", "いけいけー!", "強い選手 こーい!", "ドパーッと いこう!", "まわれ まわれー!"];
+  async function fxOuen() {
+    const slot = $("slot"), lb = $("lp-ball"), sr = slot.getBoundingClientRect(), br = lb.getBoundingClientRect(), rr = slot.querySelector(".reels").getBoundingClientRect(), F = FAST ? 0.15 : 1;
+    const el = mk("ouen", `<div class="ou-ball">${dopaBall("cheer", "ou")}</div><div class="ou-say">${pick(OUEN)}</div>`, slot), W = el.offsetWidth || 52;
+    const x0 = br.left - sr.left + br.width / 2 - W / 2, y0 = br.top - sr.top + br.height / 2 - W / 2, yR = rr.top - sr.top + rr.height * 0.3 - W / 2;
+    const pts = [[x0, y0], ...[0.25, 0.5, 0.75].map(f => [rr.left - sr.left + rr.width * f - W / 2, yR]), [x0, y0]];
+    el.style.transform = `translate(${x0}px, ${y0}px)`; lb.classList.add("away"); SFX.glint();
+    for (let i = 1; i < pts.length && !RSKIP; i++) {   // 弧を えがいて ぴょん
+      const [ax, ay] = pts[i - 1], [bx, by] = pts[i], mx = (ax + bx) / 2, my = Math.min(ay, by) - 46;
+      el.animate([{ transform: `translate(${ax}px, ${ay}px)`, easing: "ease-out" }, { transform: `translate(${mx}px, ${my}px)`, easing: "ease-in" }, { transform: `translate(${bx}px, ${by}px)` }],
+        { duration: 320 * F, fill: "forwards" });
+      SFX.pon(i + 1); await rwait(i === pts.length - 1 ? 340 : 360);
+    }
+    el.remove(); lb.classList.remove("away"); if (!RSKIP) boing(lb);
+  }
   // 実況テロップ(リールが回っている間に、スロットの上に 実況のひとこと。白・緑・赤・金・虹。赤は C 以上、金は A 以上、虹は S だけ。待たない)
   const TELOP = {
     white: ["さあ、スカウト開始です!", "どんな選手が来るのか…?"],
@@ -945,7 +1015,7 @@
   /* ---------- 予告ランプ(マスコット「ドパボール」と 光るカプセル) ---------- */
   // ドパボール(サッカーボールの顔)。m: sleep ねむい / look きょろきょろ / meh う〜ん / smile にこ / wow えっ!? / star きらきら / crown 王かん / prem レジェンド / sad しょんぼり / cheer やったー
   const starPts = (cx, cy, r) => Array.from({ length: 10 }, (_, j) => { const a = (-90 + 36 * j) * Math.PI / 180, q = j % 2 ? r * 0.45 : r; return (cx + q * Math.cos(a)).toFixed(1) + "," + (cy + q * Math.sin(a)).toFixed(1); }).join(" ");
-  function dopaBall(m) {
+  function dopaBall(m, pre = "lp") {   // pre: 図の中の名前(id)の頭(おうえんで 2つ目を出すとき ぶつからないように)
     const dk = "#1d1d24", gold = m === "star" || m === "prem", pc = gold ? "#7a5200" : dk;
     const fill = gold ? '<stop offset="0" stop-color="#fff8cc"/><stop offset=".6" stop-color="#ffcc33"/><stop offset="1" stop-color="#c88a00"/>'
       : '<stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfd6e6"/>';
@@ -971,20 +1041,19 @@
       blush: '<ellipse cx="24" cy="66" rx="6" ry="3.6" fill="#ff8aa0" opacity=".75"/><ellipse cx="76" cy="66" rx="6" ry="3.6" fill="#ff8aa0" opacity=".75"/>',
       sweat: '<path d="M86 22Q93 33 88 39Q81 41 80 34Q81 29 86 22Z" fill="#6ec8ff" stroke="#2a6fb0" stroke-width="1.5"/>',
       crown: '<path d="M30 12L35 -6L43 6L50 -10L57 6L65 -6L70 12Z" fill="#ffd23c" stroke="#a86a00" stroke-width="2.2" stroke-linejoin="round"/><circle cx="50" cy="3" r="3.2" fill="#ff4d6d"/><circle cx="38" cy="6" r="2.4" fill="#4dc3ff"/><circle cx="62" cy="6" r="2.4" fill="#4dff88"/>',
-      ring: '<circle cx="50" cy="50" r="50" fill="none" stroke="url(#lpr)" stroke-width="4"/>',
+      ring: `<circle cx="50" cy="50" r="50" fill="none" stroke="url(#${pre}r)" stroke-width="4"/>`,
       spark: `<polygon points="${starPts(8, 14, 6)}" fill="#fff6b0"/><polygon points="${starPts(95, 80, 5)}" fill="#fff6b0"/><polygon points="${starPts(94, 6, 4)}" fill="#ffffff"/>`,
     };
     const F = { sleep: ["closed", "o", ""], look: ["open", "o", ""], meh: ["flat", "flat", "sweat"], smile: ["open", "smile", "blush"], wow: ["wow", "wow", ""],
       star: ["star", "grin", "blush spark"], crown: ["star", "grin", "blush ring crown spark"], prem: ["star", "grin", "blush ring crown spark"],
       sad: ["down", "frown", "sweat"], cheer: ["happy", "grin", "blush"] }[m] || ["open", "smile", ""];
-    return `<svg viewBox="-2 -2 104 104" aria-hidden="true"><defs><radialGradient id="lpg" cx="35%" cy="28%">${fill}</radialGradient>` +
-      `<linearGradient id="lpr" x1="0" y1="0" x2="1" y2="1">${RAINBOW.map((c, i) => `<stop offset="${(i / 6).toFixed(2)}" stop-color="${c}"/>`).join("")}</linearGradient>` +
-      `<clipPath id="lpc"><circle cx="50" cy="50" r="46"/></clipPath></defs><circle cx="50" cy="50" r="46" fill="url(#lpg)"/>` +
-      `<g clip-path="url(#lpc)" fill="${pc}"><polygon points="${pent(50, 15, 11, -90)}"/><polygon points="${pent(5, 40, 11, -90)}"/><polygon points="${pent(95, 40, 11, -90)}"/></g>` +
+    return `<svg viewBox="-2 -2 104 104" aria-hidden="true"><defs><radialGradient id="${pre}g" cx="35%" cy="28%">${fill}</radialGradient>` +
+      `<linearGradient id="${pre}r" x1="0" y1="0" x2="1" y2="1">${RAINBOW.map((c, i) => `<stop offset="${(i / 6).toFixed(2)}" stop-color="${c}"/>`).join("")}</linearGradient>` +
+      `<clipPath id="${pre}c"><circle cx="50" cy="50" r="46"/></clipPath></defs><circle cx="50" cy="50" r="46" fill="url(#${pre}g)"/>` +
+      `<g clip-path="url(#${pre}c)" fill="${pc}"><polygon points="${pent(50, 15, 11, -90)}"/><polygon points="${pent(5, 40, 11, -90)}"/><polygon points="${pent(95, 40, 11, -90)}"/></g>` +
       `<circle cx="50" cy="50" r="46" fill="none" stroke="${pc}" stroke-width="3"/>` + E[F[0]] + M[F[1]] + F[2].split(" ").filter(Boolean).map(k => X[k]).join("") + "</svg>";
   }
   const MOOD = { blue: "meh", green: "smile", red: "wow", gold: "star", rainbow: "crown" };   // 色ごとの ドパボールの顔
-  const RES_MOOD = { S: "crown", A: "cheer", B: "cheer", C: "smile", D: "meh", E: "sad", F: "sad", G: "sad" };   // けっかの ランクごとの顔
   const LCOL = { blue: ["#3d7cf0", "#cfe0ff"], green: ["#3ccf6a", "#d6ffe2"], red: REDS, gold: GOLDS, rainbow: RAINBOW };
   const HOLD = { blue: 380, green: 600, red: 850, gold: 950, rainbow: 1000 };   // さいごの色を 見せておく時間(ms)
   const boing = el => { el.classList.remove("boing"); void el.offsetWidth; el.classList.add("boing"); };
@@ -1072,11 +1141,15 @@
       else lampSet(fin, L.tease ? "ざんねん… でも まだまだ!" : L.says[L.says.length - 1], L.tease ? "meh" : MOOD[fin]);
     }
   }
-  // けっかが出たら ドパボールが 反応する(ランプの色は そのまま)
-  function lampRes(gr) {
+  // けっかが出たら ドパボールが 反応する(ランプの色は そのまま)。d: いまの選手との 総合の差(+ なら 入れかわる)。et: 演出の強さ(fxTier)。
+  // 入れかわったら お祝い(S は 王かん)、そのままでも 前向きな ひとこと(にこにこ)
+  function lampRes(gr, d, et) {
     LGEN++; RL.idle = null;   // つぎに まつときは べつの ひとこと
+    const R = LAMP_RES, hi = gr === "S" || gr === "A", big = d > 0 && et >= 5;   // ランクが2つ以上 上(A と同じ演出)なら 大当たり
+    const list = d > 0 ? (hi ? R[gr] : big ? R.big : R[gr] || R.up) : d === 0 ? R.same : hi ? R.keepHi : R.keep;
     $("slot-lamp").classList.remove("charge", "long", "tap", "idle");
-    $("slot-lamp-txt").textContent = pick(LAMP_RES[gr] || LAMP_RES.F); lampMood(RES_MOOD[gr] || "sad"); capFx("pop");
+    $("slot-lamp-txt").textContent = pick(list).replace("{d}", d);
+    lampMood(d > 0 ? (gr === "S" ? "crown" : gr === "A" || big ? "star" : "cheer") : "smile"); capFx("pop");
   }
   // まわしていない間に ドパボール(ランプ)を タップすると ひとこと(1.4秒で もとにもどる)
   let POKE = 0, POKEK = null;
@@ -1099,7 +1172,8 @@
   }
   // ルーレットの見せ方で出した部品を ぜんぶ消す
   function fxClear() {
-    document.querySelectorAll("body > .cutin, body > .crowd, body > .again, body > .pk, body > .blackout, body > .drop, body > .push, #slot > .stepup, #slot > .drib, #slot > .telop, #slot-lamp .lp-upb, #slot-lamp .lp-sig, #slot-lamp .lp-egg, #slot-lamp .lp-gauge").forEach(e => e.remove());
+    document.querySelectorAll("body > .cutin, body > .crowd, body > .again, body > .pk, body > .blackout, body > .drop, body > .push, #slot > .stepup, #slot > .drib, #slot > .telop, #slot > .lift, #slot > .ouen, #slot-lamp .lp-upb, #slot-lamp .lp-sig, #slot-lamp .lp-egg, #slot-lamp .lp-gauge").forEach(e => e.remove());
+    const lb = $("lp-ball"); if (lb) lb.classList.remove("away");   // おうえんで とび出していた ドパボールを もどす
   }
 
   async function spin() {
@@ -1110,7 +1184,7 @@
     RL.last = null; roulRender();   // リールを新しいポジション用にもどす
     RL.busy = true; RL.t0 = performance.now(); RSKIP = false; rskipP = new Promise(r => { rskipGo = r; });
     roulRender(); ac();   // ボタンは「スキップして けっかを見る」に かわる
-    const p = rollPlayer(role, tk.set, tk.tier), tier = p.tier, P = fxPlan(p);
+    const p = rollPlayer(role, tk.set, tk.tier), cur = R.players[RL.sel], gain = p.ov - cur.ov, P = fxPlan(p, cur);   // いまの選手より ランクが上なら 演出も強く。gain: 総合の差
     if (tk.btn) { fxPress(tk.btn, bx, by); await rwait(500); }
     const reels = REELS.map(i => $("reel" + i)), timers = [], on = REELS.map(() => false);
     const spinReel = i => {
@@ -1145,6 +1219,8 @@
       else if (P.crowd) await fxCrowd();
       else if (P.drop) await fxDrop(P.drop);
       else if (P.drib) await fxDribble(P.drib, P.drb);
+      else if (P.lift) await fxLift(P.lift);
+      else if (P.ouen) await fxOuen();
       // 3) リール(実況のテロップは、回っている間に出る)
       reels.forEach((r, i) => spinReel(i));
       if (P.telop && !RSKIP) fxTelop(P.telop);
@@ -1163,15 +1239,15 @@
       await rwait(350);
     }
     // 4) けっか: カードを溜めてめくる。スキップしたときは めくらずに すぐ出す(けっかの音と紙ふぶきは 出す)
-    const g = gradeOf(p.ov), res = $("slot-result");
-    if (!RSKIP) await fxUnveil(g[1]);
+    const g = gradeOf(p.ov), res = $("slot-result"), eg = "FEDCBAS"[P.et];   // eg: お祝いの強さ(ランクが2つ以上 上なら A と同じ お祝い。カードの字は 本当のランク)
+    if (!RSKIP) await fxUnveil(eg);
     const quick = RSKIP; if (quick) { fxClear(); RSKIP = false; }   // ここからの音は 鳴らす
     res.innerHTML = `<div class="sr-grade" style="--g:${g[2]}">${g[1]}</div><div class="sr-ov">総合 <b>${p.ov}</b></div><div class="sr-name">${esc(p.name)}</div>`;
     res.className = "slot-result"; void res.offsetWidth; res.className = "slot-result on g" + g[1];
-    lampRes(g[1]);   // ドパボールが けっかに 反応
-    if (g[1] === "S") { confetti(160, true); SFX.jackpot(); if (!quick) { flash("rainbow"); await rbig("ドパーーン!!", "rainbow", 1500); } }
-    else if (g[1] === "A") { confetti(80, false); SFX.jackpot(); if (!quick) { flash("gold"); await rbig("激アツ!!", "gold", 1200); } }
-    else if (g[1] === "B") { SFX.good(); if (!quick) { flash("red"); await rbig("ナイス!", "red", 800); } }
+    lampRes(g[1], gain, P.et);   // ドパボールが けっかに 反応(入れかわるかで ひとことが かわる)
+    if (eg === "S") { confetti(160, true); SFX.jackpot(); if (!quick) { flash("rainbow"); await rbig("ドパーーン!!", "rainbow", 1500); } }
+    else if (eg === "A") { confetti(80, false); SFX.jackpot(); if (!quick) { flash("gold"); await rbig("激アツ!!", "gold", 1200); } }
+    else if (eg === "B") { SFX.good(); if (!quick) { flash("red"); await rbig("ナイス!", "red", 800); } }
     else SFX.stop(false);
     edge("");
     // 5) 自動で決める: 強ければ入れかえ、同じか弱ければそのまま
@@ -1634,7 +1710,7 @@
         <li>ヒントを見ても わからないときは、となりに出る「<b>わからない</b>」をおすと、こたえと とき方が見られる。コインは グレーになるけど、とき方を読んで つぎに いかそう！</li>
         <li>いっぱつ正解で <b>スカウト力 +3</b>、ヒントを見て正解で +1。スカウト力が上がるほど、ルーレットで強い選手が来るようになる！ さいしょは弱い選手ばかりだけど、算数をがんばるほど だんだん強くなる。</li>
         <li>答えのあとに「<b>今日のワザ</b>」が出る。きろくの<b>ワザ図鑑</b>で、8つのワザ(考え方)をきたえよう。</li>
-        <li><b>ドパルーレット</b>:いちばん弱い選手が自動でえらばれる(ほかの選手をタップしてかえてもOK)。強い選手が出たら<b>自動で入れかえ</b>、弱かったらそのまま。 まわしている間に もう一度 ボタンを おすと、すぐ けっかが出る(来る選手は かわらない)。 能力は5つ(シュート・ドリブル・パス・守備・フィジカル。GK はセーブ・はんのう・キック・パス・フィジカル)で、5つの平均が「総合」。 <b>PK勝負</b>・<b>フリーキック</b>は、決まれば A 以上！ 止められたら ざんねん…。 <b>ドパボール</b>の予告ランプが<span style="color:#ff5252">赤</span>・<span style="color:#ffc400">金</span>・<span class="rainbow-txt">虹</span>なら期待大！ ランプの色が<b>ランクアップ</b>することも！ 「ランプを なんども タップ!」が出たら、ランプを タップしよう！<br>
+        <li><b>ドパルーレット</b>:いちばん弱い選手が自動でえらばれる(ほかの選手をタップしてかえてもOK)。強い選手が出たら<b>自動で入れかえ</b>、弱かったらそのまま。 まわしている間に もう一度 ボタンを おすと、すぐ けっかが出る(来る選手は かわらない)。 能力は5つ(シュート・ドリブル・パス・守備・フィジカル。GK はセーブ・はんのう・キック・パス・フィジカル)で、5つの平均が「総合」。 <b>PK勝負</b>・<b>フリーキック</b>は、決まれば 大当たり！(A 以上か、いまの選手より ランクが2つ以上 上) 止められたら ざんねん…。 <b>ドパボール</b>の予告ランプが<span style="color:#ff5252">赤</span>・<span style="color:#ffc400">金</span>・<span class="rainbow-txt">虹</span>なら期待大！ ランプの色が<b>ランクアップ</b>することも！ 「ランプを なんども タップ!」が出たら、ランプを タップしよう！<br>
           まわす前に<b>ボタンが光る</b>・<b>カットイン</b>(監督・キャプテン・スカウト)・<b>ステップアップ</b>・<b>ボール落下</b>・<b>ドリブル突破</b>・<b>実況</b>・<b>もう一丁!</b>・<b>PK勝負</b>・<b>フリーキック</b>・画面がまっ暗になる<b>フリーズ</b>…が出たらチャンス！
           リーチで<b>シュート!</b>ボタンが出たら、タップしてね。
           <span style="color:#ffc400">金色</span>が出たら A か S、<span class="rainbow-txt">虹色</span>が出たら S 確定！ <span style="color:#ff5252">赤</span>はハズレることもある。</li>
@@ -1687,5 +1763,5 @@
     if (tk && o.tier != null) { tk.tier = o.tier; tk.btn = o.btn || null; }
     if (RL && !RL.busy) roulRender();
   };
-  if (DEMO) window.__dopa.fx = { press: fxPress, cut: fxCut, steps: fxSteps, crowd: fxCrowd, pk: fxPK, fk: fxFK, drop: fxDrop, dribble: fxDribble, telop: fxTelop, push: fxPush, unveil: fxUnveil, edge, shake, burst, plan: fxPlan, FXP, tierW, lamp: lampShow, lampPlan, lampSet, lampRes, ball: dopaBall, LORD, LFX, LAMP_SAY, LAMP_RES, LAMP_IDLE, LAMP_POKE };
+  if (DEMO) window.__dopa.fx = { press: fxPress, cut: fxCut, steps: fxSteps, crowd: fxCrowd, pk: fxPK, fk: fxFK, drop: fxDrop, dribble: fxDribble, lift: fxLift, ouen: fxOuen, telop: fxTelop, push: fxPush, unveil: fxUnveil, edge, shake, burst, plan: fxPlan, tier: fxTier, FXP, tierW, lamp: lampShow, lampPlan, lampSet, lampRes, ball: dopaBall, LORD, LFX, LAMP_SAY, LAMP_RES, LAMP_IDLE, LAMP_POKE };
 })();
