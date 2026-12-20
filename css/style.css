@@ -600,7 +600,7 @@ table.rec td.num { text-align: right; font-family: var(--num); font-weight: 700;
 .cmp-verdict.wait { color: var(--sub); font-size: 16px; }
 .cmp-verdict.wait small { display: block; color: var(--sub); font-size: 14px; font-weight: 700; }
 .cmp-verdict.swap { color: #ffd34d; animation: pulse 1s 2; }
-.cmp-verdict.keep { color: #aab3cf; font-size: 17px; }
+.cmp-verdict.keep { color: #bfe8ff; font-size: 17px; }   /* そのまま: 灰色ではなく 明るい水色(さびしく見せない) */
 .round-name .retry { display: inline-block; margin-left: 6px; font-size: .5em; color: #ffd34d; vertical-align: middle; }
 
 /* ---------- ふえた問題の図・表 ---------- */
